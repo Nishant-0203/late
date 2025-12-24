@@ -18,6 +18,7 @@ export default function CreateExamForm({ onClose, onSuccess }) {
     duration: 60,
     totalMarks: 100,
     passingMarks: 40,
+    numberOfQuestions: 10,
     startTime: '',
     endTime: '',
     instructions: '',
@@ -65,10 +66,13 @@ export default function CreateExamForm({ onClose, onSuccess }) {
     try {
       setGenerating(true);
       const response = await aiService.generateExam({
-        category: formData.category || 'General Knowledge',
+        category: formData.category,
         topic: formData.title,
-        numberOfQuestions: 10,
+        description: formData.description,
+        numberOfQuestions: formData.numberOfQuestions,
         difficulty: formData.difficulty,
+        totalMarks: formData.totalMarks,
+        passingMarks: formData.passingMarks,
       });
       
       setFormData({
@@ -160,7 +164,10 @@ export default function CreateExamForm({ onClose, onSuccess }) {
                     <option value="programming">Programming</option>
                     <option value="mathematics">Mathematics</option>
                     <option value="science">Science</option>
-                    <option value="general">General Knowledge</option>
+                    <option value="general-knowledge">General Knowledge</option>
+                    <option value="language">Language</option>
+                    <option value="business">Business</option>
+                    <option value="other">Other</option>
                   </select>
                 </div>
 
@@ -180,7 +187,7 @@ export default function CreateExamForm({ onClose, onSuccess }) {
                 </div>
               </div>
 
-              <div className="grid md:grid-cols-3 gap-4">
+              <div className="grid md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-dark-300 mb-2">
                     Duration (minutes)
@@ -193,6 +200,22 @@ export default function CreateExamForm({ onClose, onSuccess }) {
                   />
                 </div>
 
+                <div>
+                  <label className="block text-sm font-medium text-dark-300 mb-2">
+                    Number of Questions
+                  </label>
+                  <input
+                    type="number"
+                    value={formData.numberOfQuestions}
+                    onChange={(e) => handleChange('numberOfQuestions', parseInt(e.target.value) || 1)}
+                    min="1"
+                    max="50"
+                    className="w-full px-4 py-3 bg-dark-800 border border-dark-700 rounded-lg text-white focus:outline-none focus:border-primary-500"
+                  />
+                </div>
+              </div>
+
+              <div className="grid md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-dark-300 mb-2">
                     Total Marks

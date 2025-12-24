@@ -102,6 +102,12 @@ const examSecurity = {
         });
       }
 
+      // Skip timing validation for practice exams (always available)
+      if (exam.isPractice) {
+        req.exam = exam;
+        return next();
+      }
+
       const now = new Date();
 
       // Check if exam has started
@@ -152,6 +158,13 @@ const examSecurity = {
           success: false,
           message: 'Exam not found.',
         });
+      }
+
+      // Skip attempt limit for practice exams (allow unlimited attempts)
+      if (exam.isPractice) {
+        req.exam = exam;
+        req.attemptsUsed = 0;
+        return next();
       }
 
       // Get user's completed attempts for this exam

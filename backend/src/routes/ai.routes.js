@@ -7,6 +7,12 @@ const requireAdmin = require('../middlewares/requireAdmin');
 // Apply auth middleware to all routes
 router.use(requireAuth);
 
+// Generate practice exam for any authenticated user
+router.post(
+  '/generate-practice-exam',
+  aiController.generatePracticeExam
+);
+
 // Generate exam questions with AI (admin only)
 router.post(
   '/generate-exam',

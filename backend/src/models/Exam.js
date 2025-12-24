@@ -18,7 +18,7 @@ const examSchema = new mongoose.Schema({
   category: {
     type: String,
     required: true,
-    enum: ['programming', 'mathematics', 'science', 'general-knowledge', 'language', 'business', 'other'],
+    enum: ['programming', 'mathematics', 'science', 'general-knowledge', 'language', 'business', 'practice', 'other'],
   },
   
   difficulty: {
@@ -70,6 +70,12 @@ const examSchema = new mongoose.Schema({
   
   // Publishing status
   isPublished: {
+    type: Boolean,
+    default: false,
+  },
+  
+  // Practice exam flag (AI-generated for practice)
+  isPractice: {
     type: Boolean,
     default: false,
   },

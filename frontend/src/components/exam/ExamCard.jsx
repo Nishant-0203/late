@@ -1,4 +1,4 @@
-import { Clock, BookOpen, TrendingUp, Calendar } from 'lucide-react';
+import { Clock, BookOpen, TrendingUp, Calendar, Sparkles } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
 export default function ExamCard({ exam }) {
@@ -44,7 +44,13 @@ export default function ExamCard({ exam }) {
       <div className="flex items-start justify-between mb-4">
         <div className="flex-1">
           <div className="flex items-center space-x-2 mb-2">
-            {getStatusBadge()}
+            {exam.isPractice && (
+              <span className="px-2 py-1 text-xs font-medium bg-purple-500/10 text-purple-400 border border-purple-500/20 rounded flex items-center space-x-1">
+                <Sparkles className="w-3 h-3" />
+                <span>AI Practice</span>
+              </span>
+            )}
+            {!exam.isPractice && getStatusBadge()}
             <span className={`px-2 py-1 text-xs font-medium border rounded ${getDifficultyColor(exam.difficulty)}`}>
               {exam.difficulty}
             </span>

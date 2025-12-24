@@ -15,18 +15,28 @@ const getAllExams = async (req, res) => {
     const { category, difficulty, status } = req.query;
     const userId = req.auth.userId;
 
-    // Build query
-    const query = { isPublished: true };
+    // Build query - include published exams OR practice exams created by this user
+    const query = {
+      $or: [
+        { isPublished: true },
+        { isPractice: true, createdBy: userId }
+      ]
+    };
     
-    if (category) {
+    if (category && category !== 'practice') {
       query.category = category;
+    } else if (category === 'practice') {
+      // Show only practice exams
+      delete query.$or;
+      query.isPractice = true;
+      query.createdBy = userId;
     }
     
     if (difficulty) {
       query.difficulty = difficulty;
     }
 
-    // Filter by status (active, upcoming, ended)
+    // Filter by status (active, upcoming, ended) - skip for practice exams
     const now = new Date();
     
     if (status === 'active') {
@@ -36,11 +46,17 @@ const getAllExams = async (req, res) => {
       query.startTime = { $gt: now };
     } else if (status === 'ended') {
       query.endTime = { $lt: now };
+    } else {
+      // By default, hide ended exams (show only active and upcoming)
+      // Skip this filter for practice exams (they don't have time restrictions)
+      if (!query.isPractice) {
+        query.endTime = { $gte: now };
+      }
     }
 
     const exams = await Exam.find(query)
       .select('-createdBy')
-      .sort({ startTime: 1 });
+      .sort({ createdAt: -1, startTime: 1 });
 
     // Add attempt info for each exam
     const examsWithAttempts = await Promise.all(
@@ -99,10 +115,11 @@ const getExamById = async (req, res) => {
       });
     }
 
-    if (!exam.isPublished) {
+    // Allow access if exam is published OR if it's a practice exam created by this user
+    if (!exam.isPublished && !(exam.isPractice && exam.createdBy.toString() === userId.toString())) {
       return res.status(403).json({
         success: false,
-        message: 'This exam is not published.',
+        message: 'This exam is not accessible.',
       });
     }
 

@@ -1,7 +1,7 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { UserButton, useUser } from '@clerk/clerk-react';
 import { useAuthRole } from '@hooks/useAuthRole';
-import { LayoutDashboard, FileText, Trophy, Settings, Shield } from 'lucide-react';
+import { LayoutDashboard, FileText, Trophy, Settings, Shield, Sparkles } from 'lucide-react';
 
 export default function Navbar() {
   const { isSignedIn } = useUser();
@@ -28,6 +28,9 @@ export default function Navbar() {
               </NavLink>
               <NavLink to="/exams" icon={FileText}>
                 Exams
+              </NavLink>
+              <NavLink to="/ai-practice" icon={Sparkles}>
+                AI Practice
               </NavLink>
               <NavLink to="/leaderboard" icon={Trophy}>
                 Leaderboard

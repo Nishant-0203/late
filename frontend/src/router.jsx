@@ -10,6 +10,7 @@ import ExamAttempt from '@pages/ExamAttempt';
 import Result from '@pages/Result';
 import AdminPanel from '@pages/AdminPanel';
 import Leaderboard from '@pages/Leaderboard';
+import AIPractice from '@pages/AIPractice';
 import NotFound from '@pages/NotFound';
 import ProtectedRoute from '@components/common/ProtectedRoute';
 
@@ -83,6 +84,14 @@ export const router = createBrowserRouter([
         element: (
           <ProtectedRoute>
             <Leaderboard />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: 'ai-practice',
+        element: (
+          <ProtectedRoute>
+            <AIPractice />
           </ProtectedRoute>
         ),
       },

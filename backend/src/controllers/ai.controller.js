@@ -15,6 +15,9 @@ const generateExam = async (req, res) => {
       difficulty,
       numberOfQuestions,
       topic,
+      description,
+      totalMarks,
+      passingMarks,
     } = req.body;
 
     // Validation
@@ -32,6 +35,16 @@ const generateExam = async (req, res) => {
       });
     }
 
+    // Calculate marks per question to match total marks
+    const marksPerQuestion = totalMarks ? Math.ceil(totalMarks / numberOfQuestions) : getDifficultyMarks(difficulty);
+    console.log('📊 Marks calculation:', {
+      totalMarks,
+      numberOfQuestions,
+      marksPerQuestion,
+      difficulty,
+      calculatedTotal: marksPerQuestion * numberOfQuestions
+    });
+
     // Check which AI provider is available (Gemini is FREE!)
     const hasGemini = !!process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== 'your-gemini-api-key-here';
     const hasOpenAI = !!process.env.OPENAI_API_KEY && process.env.OPENAI_API_KEY !== 'sk-your-openai-api-key-here';
@@ -43,36 +56,36 @@ const generateExam = async (req, res) => {
       // Try Google Gemini (FREE!)
       try {
         console.log('🤖 Using Google Gemini API (FREE)');
-        questions = await generateQuestionsWithGemini(category, difficulty, numberOfQuestions, topic);
+        questions = await generateQuestionsWithGemini(category, difficulty, numberOfQuestions, topic, marksPerQuestion, description);
         method = 'gemini-ai';
       } catch (aiError) {
         console.error('Gemini generation failed, trying fallback:', aiError);
         if (hasOpenAI) {
           try {
-            questions = await generateQuestionsWithOpenAI(category, difficulty, numberOfQuestions, topic);
+            questions = await generateQuestionsWithOpenAI(category, difficulty, numberOfQuestions, topic, marksPerQuestion, description);
             method = 'openai';
           } catch (openaiError) {
             console.error('OpenAI also failed, using mock:', openaiError);
-            questions = generateMockQuestions(category, difficulty, numberOfQuestions, topic);
+            questions = generateMockQuestions(category, difficulty, numberOfQuestions, topic, marksPerQuestion, description);
           }
         } else {
-          questions = generateMockQuestions(category, difficulty, numberOfQuestions, topic);
+          questions = generateMockQuestions(category, difficulty, numberOfQuestions, topic, marksPerQuestion, description);
         }
       }
     } else if (hasOpenAI) {
       // Use OpenAI to generate questions
       try {
         console.log('🤖 Using OpenAI API');
-        questions = await generateQuestionsWithOpenAI(category, difficulty, numberOfQuestions, topic);
+        questions = await generateQuestionsWithOpenAI(category, difficulty, numberOfQuestions, topic, marksPerQuestion, description);
         method = 'openai';
       } catch (aiError) {
         console.error('OpenAI generation failed, falling back to mock:', aiError);
-        questions = generateMockQuestions(category, difficulty, numberOfQuestions, topic);
+        questions = generateMockQuestions(category, difficulty, numberOfQuestions, topic, marksPerQuestion, description);
       }
     } else {
       // Use mock questions when no API key is available
       console.log('📝 No AI API key found, using enhanced mock questions');
-      questions = generateMockQuestions(category, difficulty, numberOfQuestions, topic);
+      questions = generateMockQuestions(category, difficulty, numberOfQuestions, topic, marksPerQuestion, description);
     }
 
     return res.status(200).json({
@@ -99,23 +112,29 @@ const generateExam = async (req, res) => {
 /**
  * Generate questions using Google Gemini API (FREE!)
  */
-const generateQuestionsWithGemini = async (category, difficulty, numberOfQuestions, topic) => {
+const generateQuestionsWithGemini = async (category, difficulty, numberOfQuestions, topic, marksPerQuestion = null, description = null) => {
   const { GoogleGenerativeAI } = require('@google/generative-ai');
   
   const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
   const model = genAI.getGenerativeModel({ model: 'models/gemini-2.5-flash' });
 
+  const suggestedMarks = marksPerQuestion || getDifficultyMarks(difficulty);
+
   const prompt = `Generate ${numberOfQuestions} multiple choice questions for an exam with the following specifications:
 - Category: ${category}
 - Difficulty: ${difficulty}
 ${topic ? `- Topic: ${topic}` : ''}
+${description ? `- Specific Focus: ${description}` : ''}
+- Each question should have exactly ${suggestedMarks} marks
+
+${description ? `IMPORTANT: All questions MUST be specifically about "${description}". Do not generate general questions about "${topic}".` : ''}
 
 For each question, provide:
 1. A clear question text
 2. Four options labeled A, B, C, D
 3. The correct option (A, B, C, or D)
 4. A brief explanation of why that answer is correct
-5. Marks (1-5 based on difficulty: easy=1-2, medium=2-3, hard=3-5)
+5. Marks: MUST be exactly ${suggestedMarks} for each question
 
 Return ONLY a valid JSON array with this exact structure:
 [
@@ -129,7 +148,7 @@ Return ONLY a valid JSON array with this exact structure:
     },
     "correctOption": "A",
     "explanation": "Explanation here",
-    "marks": 2,
+    "marks": ${suggestedMarks},
     "difficulty": "${difficulty}"
   }
 ]
@@ -179,7 +198,7 @@ Important: Return ONLY the JSON array, no additional text, markdown, or code blo
       options: optionsArray,
       correctAnswer: correctAnswerIndex,
       explanation: q.explanation || 'No explanation provided.',
-      marks: q.marks || getDifficultyMarks(difficulty),
+      marks: marksPerQuestion !== null && marksPerQuestion !== undefined ? marksPerQuestion : (q.marks || getDifficultyMarks(difficulty)),
     };
   });
 };
@@ -187,7 +206,7 @@ Important: Return ONLY the JSON array, no additional text, markdown, or code blo
 /**
  * Generate questions using OpenAI API
  */
-const generateQuestionsWithOpenAI = async (category, difficulty, numberOfQuestions, topic) => {
+const generateQuestionsWithOpenAI = async (category, difficulty, numberOfQuestions, topic, marksPerQuestion, description = null) => {
   const OpenAI = require('openai');
   
   const openai = new OpenAI({
@@ -198,6 +217,9 @@ const generateQuestionsWithOpenAI = async (category, difficulty, numberOfQuestio
 - Category: ${category}
 - Difficulty: ${difficulty}
 ${topic ? `- Topic: ${topic}` : ''}
+${description ? `- Specific Focus: ${description}` : ''}
+
+${description ? `IMPORTANT: All questions MUST be specifically about "${description}". Do not generate general questions.` : ''}
 
 For each question, provide:
 1. A clear question text
@@ -259,7 +281,7 @@ Important: Return ONLY the JSON array, no additional text or markdown.`;
     options: q.options,
     correctOption: q.correctOption,
     explanation: q.explanation || 'No explanation provided.',
-    marks: q.marks || getDifficultyMarks(difficulty),
+    marks: marksPerQuestion !== null && marksPerQuestion !== undefined ? marksPerQuestion : (q.marks || getDifficultyMarks(difficulty)),
     difficulty: difficulty,
     topic: topic || category,
     order: index,
@@ -269,7 +291,7 @@ Important: Return ONLY the JSON array, no additional text or markdown.`;
 /**
  * Generate mock questions (fallback when no AI key)
  */
-const generateMockQuestions = (category, difficulty, numberOfQuestions, topic) => {
+const generateMockQuestions = (category, difficulty, numberOfQuestions, topic, marksPerQuestion, description = null) => {
   const questions = [];
 
   const templates = getMockQuestionTemplates(category, difficulty);
@@ -282,7 +304,7 @@ const generateMockQuestions = (category, difficulty, numberOfQuestions, topic) =
       options: template.options,
       correctOption: template.correctOption,
       explanation: template.explanation,
-      marks: getDifficultyMarks(difficulty),
+      marks: marksPerQuestion !== null && marksPerQuestion !== undefined ? marksPerQuestion : getDifficultyMarks(difficulty),
       difficulty: difficulty,
       topic: topic || category,
       order: i,
@@ -459,7 +481,171 @@ const analyzeQuestion = async (req, res) => {
   }
 };
 
+/**
+ * Generate practice exam for users (not admin only)
+ * POST /api/ai/generate-practice-exam
+ */
+const generatePracticeExam = async (req, res) => {
+  try {
+    const {
+      topic,
+      difficulty,
+      numberOfQuestions,
+    } = req.body;
+
+    // Validation
+    if (!topic || !difficulty || !numberOfQuestions) {
+      return res.status(400).json({
+        success: false,
+        message: 'topic, difficulty, and numberOfQuestions are required.',
+      });
+    }
+
+    if (numberOfQuestions < 5 || numberOfQuestions > 30) {
+      return res.status(400).json({
+        success: false,
+        message: 'numberOfQuestions must be between 5 and 30.',
+      });
+    }
+
+    const validDifficulties = ['easy', 'medium', 'hard', 'expert'];
+    if (!validDifficulties.includes(difficulty)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid difficulty level.',
+      });
+    }
+
+    // Calculate marks per question first
+    const marksPerQuestion = getDifficultyMarks(difficulty);
+    const totalMarks = numberOfQuestions * marksPerQuestion;
+
+    // Generate questions using AI
+    const hasGemini = !!process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== 'your-gemini-api-key-here';
+    const hasOpenAI = !!process.env.OPENAI_API_KEY && process.env.OPENAI_API_KEY !== 'sk-your-openai-api-key-here';
+
+    let questions = [];
+    let method = 'mock';
+
+    if (hasGemini) {
+      try {
+        console.log('🤖 Generating practice exam with Google Gemini');
+        questions = await generateQuestionsWithGemini('other', difficulty, numberOfQuestions, topic, marksPerQuestion);
+        method = 'gemini-ai';
+      } catch (aiError) {
+        console.error('Gemini generation failed:', aiError);
+        questions = generateMockQuestions('other', difficulty, numberOfQuestions, topic, marksPerQuestion);
+      }
+    } else if (hasOpenAI) {
+      try {
+        console.log('🤖 Generating practice exam with OpenAI');
+        questions = await generateQuestionsWithOpenAI('other', difficulty, numberOfQuestions, topic, marksPerQuestion);
+        method = 'openai';
+      } catch (aiError) {
+        console.error('OpenAI generation failed:', aiError);
+        questions = generateMockQuestions('other', difficulty, numberOfQuestions, topic, marksPerQuestion);
+      }
+    } else {
+      console.log('📝 Generating practice exam with mock templates');
+      questions = generateMockQuestions('other', difficulty, numberOfQuestions, topic, marksPerQuestion);
+    }
+    const passingMarks = Math.ceil(totalMarks * 0.6); // 60% passing
+
+    // Set practice exam timing (available for 30 days)
+    const now = new Date();
+    const futureDate = new Date();
+    futureDate.setDate(futureDate.getDate() + 30);
+
+    // Create a temporary exam object (not saved to DB as published exam)
+    const Exam = require('../models/Exam');
+    const practiceExam = new Exam({
+      title: `${topic} Practice Exam`,
+      description: `AI-generated practice exam on ${topic} (${difficulty} level)`,
+      category: 'practice',
+      difficulty,
+      duration: numberOfQuestions * 2, // 2 minutes per question
+      totalMarks,
+      passingMarks,
+      passingPercentage: 60,
+      startTime: now,
+      endTime: futureDate,
+      isPublished: false, // Not published - only for practice
+      isPractice: true, // Mark as practice exam
+      createdBy: req.auth.userId,
+    });
+
+    await practiceExam.save();
+
+    // Save questions to database
+    const Question = require('../models/Question');
+    
+    // Convert questions to proper format for Question model
+    const questionsToSave = questions.map((q, index) => {
+      // Handle both formats: array format from conversion and object format
+      let optionsObj = {};
+      let correctOpt = 'A';
+      
+      if (Array.isArray(q.options)) {
+        // Convert array to object {A, B, C, D}
+        optionsObj = {
+          A: q.options[0] || '',
+          B: q.options[1] || '',
+          C: q.options[2] || '',
+          D: q.options[3] || '',
+        };
+        // Convert index to letter
+        const letters = ['A', 'B', 'C', 'D'];
+        correctOpt = letters[q.correctAnswer] || 'A';
+      } else if (q.options && typeof q.options === 'object') {
+        // Already in object format
+        optionsObj = {
+          A: q.options.A || '',
+          B: q.options.B || '',
+          C: q.options.C || '',
+          D: q.options.D || '',
+        };
+        correctOpt = q.correctOption || 'A';
+      }
+      
+      return {
+        examId: practiceExam._id,
+        questionText: q.questionText || q.question || 'Question not available',
+        options: optionsObj,
+        correctOption: correctOpt,
+        marks: q.marks || marksPerQuestion,
+        explanation: q.explanation || '',
+        difficulty: difficulty,
+        topic: topic,
+        order: index + 1,
+      };
+    });
+    
+    const savedQuestions = await Question.insertMany(questionsToSave);
+
+    return res.status(200).json({
+      success: true,
+      message: `Generated practice exam with ${questions.length} questions.`,
+      data: {
+        examId: practiceExam._id,
+        title: practiceExam.title,
+        questions: questions.length,
+        duration: practiceExam.duration,
+        method,
+      },
+    });
+  } catch (error) {
+    console.error('Generate practice exam error:', error);
+    
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to generate practice exam.',
+      error: process.env.NODE_ENV === 'development' ? error.message : undefined,
+    });
+  }
+};
+
 module.exports = {
   generateExam,
   analyzeQuestion,
+  generatePracticeExam,
 };

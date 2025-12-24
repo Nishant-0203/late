@@ -192,8 +192,21 @@ const getDetailedStats = async (req, res) => {
       status: { $in: ['completed', 'auto-submitted'] },
     }).populate('examId', 'category difficulty');
 
+    // Get upcoming/scheduled exams count
+    const now = new Date();
+    const scheduledExamsCount = await Exam.countDocuments({
+      isPublished: true,
+      startTime: { $gt: now },
+    });
+
     // Calculate detailed stats
     const stats = {
+      // Main stats for dashboard cards
+      totalExams: user.stats.totalExams,
+      examsPassed: user.stats.passedExams,
+      averageScore: user.stats.averageScore,
+      scheduledExams: scheduledExamsCount,
+      // Detailed stats
       overall: {
         totalAttempts: user.stats.totalExams,
         passed: user.stats.passedExams,
@@ -319,28 +332,67 @@ const getLeaderboard = async (req, res) => {
   try {
     const userId = req.auth.userId;
 
-    // Get all users with their stats, sorted by total points
+    // Get all users with their stats
     const users = await User.find()
-      .select('name email clerkId stats badges')
-      .populate('badges', 'name points')
-      .sort({ 'stats.totalPoints': -1 })
-      .limit(100);
+      .select('name email clerkUserId stats badges')
+      .populate('badges', 'name points rarity');
 
-    // Calculate rank for each user
-    const leaderboard = users.map((user, index) => ({
-      _id: user._id,
-      name: user.name,
-      email: user.email,
-      clerkId: user.clerkId,
-      rank: index + 1,
-      stats: {
-        totalExams: user.stats?.totalExams || 0,
-        passedExams: user.stats?.passedExams || 0,
-        averageScore: user.stats?.averageScore || 0,
-        totalPoints: user.stats?.totalPoints || 0,
-      },
-      badges: user.badges,
-    }));
+    // Calculate total points for each user (marks + badge points)
+    const usersWithPoints = users.map(user => {
+      const badgePoints = user.badges.reduce((sum, badge) => sum + (badge.points || 0), 0);
+      const totalPoints = (user.stats?.totalMarksObtained || 0) + badgePoints;
+      
+      return {
+        _id: user._id,
+        name: user.name,
+        email: user.email,
+        clerkUserId: user.clerkUserId,
+        stats: {
+          totalExams: user.stats?.totalExams || 0,
+          passedExams: user.stats?.passedExams || 0,
+          averageScore: parseFloat((user.stats?.averageScore || 0).toFixed(2)),
+          totalMarksObtained: user.stats?.totalMarksObtained || 0,
+          totalPoints: totalPoints,
+        },
+        badges: user.badges,
+        badgeCount: user.badges.length,
+      };
+    });
+
+    // Sort by: 1) Total Points (marks + badge points), 2) Average Score, 3) Total Exams
+    const sortedUsers = usersWithPoints.sort((a, b) => {
+      // Primary: Total points (descending)
+      if (b.stats.totalPoints !== a.stats.totalPoints) {
+        return b.stats.totalPoints - a.stats.totalPoints;
+      }
+      // Secondary: Average score (descending)
+      if (b.stats.averageScore !== a.stats.averageScore) {
+        return b.stats.averageScore - a.stats.averageScore;
+      }
+      // Tertiary: Total exams completed (descending)
+      return b.stats.totalExams - a.stats.totalExams;
+    });
+
+    // Assign ranks (handle ties properly)
+    let currentRank = 1;
+    const leaderboard = sortedUsers.map((user, index) => {
+      // If not the first user and points/score are the same as previous, keep same rank
+      if (index > 0) {
+        const prevUser = sortedUsers[index - 1];
+        if (user.stats.totalPoints === prevUser.stats.totalPoints &&
+            user.stats.averageScore === prevUser.stats.averageScore &&
+            user.stats.totalExams === prevUser.stats.totalExams) {
+          // Same rank as previous
+        } else {
+          currentRank = index + 1;
+        }
+      }
+      
+      return {
+        ...user,
+        rank: currentRank,
+      };
+    }).slice(0, 100); // Limit to top 100
 
     // Find current user's rank
     const userRank = leaderboard.find(entry => entry._id.toString() === userId.toString());
