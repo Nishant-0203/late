@@ -151,16 +151,37 @@ Important: Return ONLY the JSON array, no additional text, markdown, or code blo
   const questions = JSON.parse(jsonContent);
 
   // Validate and ensure all questions have required fields
-  return questions.map((q, index) => ({
-    questionText: q.questionText,
-    options: q.options,
-    correctOption: q.correctOption,
-    explanation: q.explanation || 'No explanation provided.',
-    marks: q.marks || getDifficultyMarks(difficulty),
-    difficulty: difficulty,
-    topic: topic || category,
-    order: index,
-  }));
+  // Convert options object {A, B, C, D} to array ["option1", "option2", "option3", "option4"]
+  return questions.map((q, index) => {
+    let optionsArray = [];
+    let correctAnswerIndex = 0;
+    
+    if (q.options && typeof q.options === 'object' && !Array.isArray(q.options)) {
+      // Convert {A: "...", B: "...", C: "...", D: "..."} to array
+      optionsArray = [
+        q.options.A || q.options.a || '',
+        q.options.B || q.options.b || '',
+        q.options.C || q.options.c || '',
+        q.options.D || q.options.d || '',
+      ];
+      
+      // Convert correctOption (A, B, C, D) to index (0, 1, 2, 3)
+      const correctLetter = (q.correctOption || q.correctAnswer || 'A').toUpperCase();
+      correctAnswerIndex = { 'A': 0, 'B': 1, 'C': 2, 'D': 3 }[correctLetter] || 0;
+    } else if (Array.isArray(q.options)) {
+      // Already an array
+      optionsArray = q.options;
+      correctAnswerIndex = q.correctAnswer || 0;
+    }
+    
+    return {
+      questionText: q.questionText,
+      options: optionsArray,
+      correctAnswer: correctAnswerIndex,
+      explanation: q.explanation || 'No explanation provided.',
+      marks: q.marks || getDifficultyMarks(difficulty),
+    };
+  });
 };
 
 /**

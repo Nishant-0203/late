@@ -33,8 +33,12 @@ const startServer = async () => {
     // Connect to database
     await connectDB();
 
-    // Initialize default badges
-    await initializeDefaultBadges();
+    // Initialize default badges (only if DB is connected)
+    try {
+      await initializeDefaultBadges();
+    } catch (error) {
+      console.warn('⚠️ Could not initialize badges (database not connected)');
+    }
 
     // Create Express app
     const app = createApp();

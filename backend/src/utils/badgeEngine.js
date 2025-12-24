@@ -237,6 +237,13 @@ const getBadgeProgress = async (user, badge) => {
  */
 const initializeDefaultBadges = async () => {
   try {
+    // Check if database is connected
+    const mongoose = require('mongoose');
+    if (mongoose.connection.readyState !== 1) {
+      console.log('⚠️ Database not connected, skipping badge initialization');
+      return;
+    }
+
     const defaultBadges = [
       {
         name: 'First Step',

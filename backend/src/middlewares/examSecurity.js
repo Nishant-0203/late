@@ -10,7 +10,8 @@ const examSecurity = {
    */
   logViolation: async (req, res, next) => {
     try {
-      const { attemptId, violationType, message } = req.body;
+      const { attemptId } = req.params; // Get from URL params
+      const { type: violationType, message } = req.body; // Get type from body
       
       if (!attemptId || !violationType) {
         return res.status(400).json({

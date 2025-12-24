@@ -10,6 +10,7 @@ const examRoutes = require('./routes/exam.routes');
 const attemptRoutes = require('./routes/attempt.routes');
 const dashboardRoutes = require('./routes/dashboard.routes');
 const aiRoutes = require('./routes/ai.routes');
+const userRoutes = require('./routes/user.routes');
 
 /**
  * Initialize Express app with all middlewares and routes
@@ -63,7 +64,9 @@ const createApp = () => {
   
   const limiter = rateLimit({
     windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS) || 15 * 60 * 1000, // 15 minutes
-    max: parseInt(process.env.RATE_LIMIT_MAX_REQUESTS) || 100,
+    max: process.env.NODE_ENV === 'development' 
+      ? 1000 // Higher limit for development (React StrictMode causes double calls)
+      : parseInt(process.env.RATE_LIMIT_MAX_REQUESTS) || 100,
     message: {
       success: false,
       message: 'Too many requests from this IP, please try again later.',
@@ -78,7 +81,7 @@ const createApp = () => {
   // Stricter rate limiting for sensitive operations
   const strictLimiter = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 minutes
-    max: 20, // Limit each IP to 20 requests per windowMs
+    max: process.env.NODE_ENV === 'development' ? 200 : 20, // Higher limit for development
     message: {
       success: false,
       message: 'Too many attempts, please try again later.',
@@ -112,6 +115,7 @@ const createApp = () => {
   app.use('/api/attempts', attemptRoutes);
   app.use('/api/dashboard', dashboardRoutes);
   app.use('/api/ai', aiRoutes);
+  app.use('/api/users', userRoutes);
 
   // ===== TEST ROUTES (Remove in production) =====
   

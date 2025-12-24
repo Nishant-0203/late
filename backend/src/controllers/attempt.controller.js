@@ -81,7 +81,7 @@ const startExam = async (req, res) => {
       userId,
       examId,
       totalQuestions: questions.length,
-      answers: questions.map(q => ({
+      answers: finalQuestions.map(q => ({
         questionId: q._id,
         selectedOption: null,
         isCorrect: false,
@@ -462,6 +462,81 @@ const getAttemptHistory = async (req, res) => {
   }
 };
 
+/**
+ * Resume an existing exam attempt
+ * GET /api/attempts/resume/:attemptId
+ */
+const resumeAttempt = async (req, res) => {
+  try {
+    const { attemptId } = req.params;
+    const userId = req.auth.userId;
+
+    // Get the attempt
+    const attempt = await ExamAttempt.findOne({
+      _id: attemptId,
+      userId,
+      status: 'in-progress',
+    }).populate('examId');
+
+    if (!attempt) {
+      return res.status(404).json({
+        success: false,
+        message: 'Attempt not found or already completed.',
+      });
+    }
+
+    const exam = attempt.examId;
+
+    // Get questions (without answers)
+    const questions = await Question.find({ examId: exam._id })
+      .select('-correctOption -explanation -analytics')
+      .sort({ order: 1 });
+
+    // Calculate time remaining
+    const elapsedTime = Math.floor((Date.now() - attempt.startedAt.getTime()) / 1000);
+    const timeRemaining = Math.max(0, exam.duration * 60 - elapsedTime);
+
+    return res.status(200).json({
+      success: true,
+      message: 'Attempt resumed successfully.',
+      data: {
+        attempt: {
+          _id: attempt._id,
+          answers: attempt.answers,
+          violations: attempt.violations,
+          startedAt: attempt.startedAt,
+        },
+        exam: {
+          id: exam._id,
+          title: exam.title,
+          description: exam.description,
+          duration: exam.duration,
+          totalMarks: exam.totalMarks,
+          passingMarks: exam.passingMarks,
+          negativeMarking: exam.negativeMarking,
+          instructions: exam.instructions,
+          settings: exam.settings,
+        },
+        questions: questions.map(q => ({
+          id: q._id,
+          questionText: q.questionText,
+          options: q.options,
+          marks: q.marks,
+        })),
+        timeRemaining,
+      },
+    });
+  } catch (error) {
+    console.error('Resume attempt error:', error);
+    
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to resume attempt.',
+      error: process.env.NODE_ENV === 'development' ? error.message : undefined,
+    });
+  }
+};
+
 // Helper function to shuffle array
 function shuffleArray(array) {
   const newArray = [...array];
@@ -478,4 +553,5 @@ module.exports = {
   submitExam,
   getAttemptResult,
   getAttemptHistory,
+  resumeAttempt,
 };

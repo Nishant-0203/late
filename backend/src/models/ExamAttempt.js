@@ -120,7 +120,7 @@ const examAttemptSchema = new mongoose.Schema({
     violations: [{
       type: {
         type: String,
-        enum: ['tab-switch', 'fullscreen-exit', 'copy-paste', 'time-expired'],
+        enum: ['tab-switch', 'fullscreen-exit', 'copy-paste', 'time-expired', 'TAB_SWITCH', 'TAB_BLUR', 'FULLSCREEN_EXIT', 'COPY_PASTE'],
       },
       timestamp: {
         type: Date,

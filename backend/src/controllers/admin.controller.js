@@ -27,15 +27,20 @@ const createExam = async (req, res) => {
       settings,
       tags,
       instructions,
+      questions, // Add questions from request body
     } = req.body;
 
     // Validation
-    if (!title || !description || !category || !difficulty || !duration || !totalMarks || !startTime || !endTime) {
+    if (!title || !description || !category || !difficulty || !duration || !totalMarks) {
       return res.status(400).json({
         success: false,
-        message: 'Missing required fields.',
+        message: 'Missing required fields: title, description, category, difficulty, duration, totalMarks.',
       });
     }
+
+    // Set default times if not provided
+    const examStartTime = startTime ? new Date(startTime) : new Date();
+    const examEndTime = endTime ? new Date(endTime) : new Date(Date.now() + 365 * 24 * 60 * 60 * 1000); // 1 year from now
 
     // Create exam
     const exam = await Exam.create({
@@ -47,13 +52,48 @@ const createExam = async (req, res) => {
       totalMarks,
       passingMarks: passingMarks || totalMarks * 0.4, // Default 40%
       negativeMarking: negativeMarking || { enabled: false, marksPerWrong: 0 },
-      startTime: new Date(startTime),
-      endTime: new Date(endTime),
+      startTime: examStartTime,
+      endTime: examEndTime,
       createdBy: req.auth.userId,
       settings: settings || {},
       tags: tags || [],
       instructions,
+      isPublished: true, // Auto-publish exams
     });
+
+    // Create questions if provided
+    console.log('📋 Received questions:', questions ? questions.length : 0, 'questions');
+    if (questions && Array.isArray(questions) && questions.length > 0) {
+      const questionDocs = questions.map((q) => {
+        // Convert array format to object format for database
+        const optionsObj = Array.isArray(q.options)
+          ? {
+              A: q.options[0] || '',
+              B: q.options[1] || '',
+              C: q.options[2] || '',
+              D: q.options[3] || '',
+            }
+          : q.options;
+
+        // Convert index to letter format
+        const correctOption = typeof q.correctAnswer === 'number'
+          ? ['A', 'B', 'C', 'D'][q.correctAnswer]
+          : q.correctOption || 'A';
+
+        return {
+          examId: exam._id,
+          questionText: q.questionText,
+          options: optionsObj,
+          correctOption: correctOption,
+          marks: q.marks || 1,
+          explanation: q.explanation || '',
+        };
+      });
+
+      console.log('💾 Inserting questions into database...');
+      const insertedQuestions = await Question.insertMany(questionDocs);
+      console.log(`✅ Successfully inserted ${insertedQuestions.length} questions`);
+    }
 
     return res.status(201).json({
       success: true,
@@ -535,6 +575,79 @@ const getUserPerformance = async (req, res) => {
   }
 };
 
+/**
+ * Get admin dashboard statistics
+ * GET /api/admin/stats
+ */
+const getAdminStats = async (req, res) => {
+  try {
+    // Total users
+    const totalUsers = await User.countDocuments();
+
+    // Total exams
+    const totalExams = await Exam.countDocuments();
+
+    // Active attempts
+    const activeAttempts = await ExamAttempt.countDocuments({ status: 'in-progress' });
+
+    // Completed attempts
+    const completedAttempts = await ExamAttempt.find({ 
+      status: { $in: ['completed', 'auto-submitted'] } 
+    });
+
+    // Calculate average performance
+    const avgPerformance = completedAttempts.length > 0
+      ? completedAttempts.reduce((sum, a) => sum + a.percentage, 0) / completedAttempts.length
+      : 0;
+
+    // Recent activity (last 30 days)
+    const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    
+    const recentUsers = await User.countDocuments({ 
+      createdAt: { $gte: thirtyDaysAgo } 
+    });
+
+    const recentExams = await Exam.countDocuments({ 
+      createdAt: { $gte: thirtyDaysAgo } 
+    });
+
+    // Calculate growth trends
+    const userGrowth = {
+      value: `+${recentUsers}`,
+      positive: true,
+    };
+
+    const examGrowth = {
+      value: `+${recentExams}`,
+      positive: true,
+    };
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        totalUsers,
+        totalExams,
+        activeAttempts,
+        avgPerformance: Math.round(avgPerformance * 10) / 10,
+        userGrowth,
+        examGrowth,
+        recentActivity: {
+          newUsers: recentUsers,
+          newExams: recentExams,
+        },
+      },
+    });
+  } catch (error) {
+    console.error('Get admin stats error:', error);
+    
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to get admin statistics.',
+      error: process.env.NODE_ENV === 'development' ? error.message : undefined,
+    });
+  }
+};
+
 module.exports = {
   createExam,
   updateExam,
@@ -547,4 +660,5 @@ module.exports = {
   getExamAnalytics,
   getAllUsers,
   getUserPerformance,
+  getAdminStats,
 };

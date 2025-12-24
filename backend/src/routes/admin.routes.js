@@ -8,6 +8,9 @@ const requireAdmin = require('../middlewares/requireAdmin');
 router.use(requireAuth);
 router.use(requireAdmin);
 
+// Admin dashboard stats
+router.get('/stats', adminController.getAdminStats);
+
 // Exam management routes
 router.post('/exams', adminController.createExam);
 router.put('/exams/:examId', adminController.updateExam);

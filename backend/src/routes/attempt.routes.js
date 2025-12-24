@@ -15,7 +15,16 @@ router.post(
   attemptController.startExam
 );
 
+// Resume existing attempt
+router.get('/resume/:attemptId', attemptController.resumeAttempt);
+
 // Save answer (auto-save during exam)
+router.post(
+  '/:attemptId/answer',
+  examSecurity.validateAttemptOwnership,
+  attemptController.saveAnswer
+);
+
 router.put(
   '/:attemptId/answer',
   examSecurity.validateAttemptOwnership,
@@ -26,12 +35,13 @@ router.put(
 router.post('/:attemptId/submit', attemptController.submitExam);
 
 // Log proctoring violation
-router.post('/violation', examSecurity.logViolation);
+router.post('/:attemptId/violation', examSecurity.logViolation);
 
 // Get attempt result
 router.get('/:attemptId/result', attemptController.getAttemptResult);
 
 // Get user's attempt history
 router.get('/history', attemptController.getAttemptHistory);
+router.get('/my-attempts', attemptController.getAttemptHistory);
 
 module.exports = router;

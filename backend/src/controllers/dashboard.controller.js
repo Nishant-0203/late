@@ -25,17 +25,17 @@ const getDashboard = async (req, res) => {
       });
     }
 
-    // Get all user's attempts
-    const allAttempts = await ExamAttempt.find({
-      userId,
-      status: { $in: ['completed', 'auto-submitted'] },
-    }).populate('examId', 'title category difficulty startTime');
+    // Get all user's attempts (including in-progress)
+    const allAttempts = await ExamAttempt.find({ userId })
+      .populate('examId', 'title category difficulty startTime')
+      .sort({ startedAt: -1 });
 
-    // Get in-progress attempt
-    const inProgressAttempt = await ExamAttempt.findOne({
-      userId,
-      status: 'in-progress',
-    }).populate('examId', 'title duration');
+    // Separate completed and in-progress attempts
+    const completedAttempts = allAttempts.filter(a => 
+      a.status === 'completed' || a.status === 'auto-submitted'
+    );
+    
+    const inProgressAttempts = allAttempts.filter(a => a.status === 'in-progress');
 
     // Get upcoming exams
     const now = new Date();
@@ -48,11 +48,11 @@ const getDashboard = async (req, res) => {
     .select('title description startTime endTime category difficulty');
 
     // Calculate stats
-    const totalExamsAttempted = allAttempts.length;
-    const passedExams = allAttempts.filter(a => a.isPassed).length;
-    const failedExams = allAttempts.filter(a => !a.isPassed).length;
+    const totalExamsAttempted = allAttempts.length; // Include all attempts
+    const passedExams = completedAttempts.filter(a => a.isPassed).length;
+    const failedExams = completedAttempts.filter(a => !a.isPassed).length;
 
-    // Recent exams (last 5)
+    // Recent exams (last 5) - include in-progress
     const recentExams = allAttempts.slice(0, 5).map(a => ({
       id: a._id,
       title: a.examId?.title,
@@ -61,19 +61,21 @@ const getDashboard = async (req, res) => {
       score: a.score,
       percentage: a.percentage,
       isPassed: a.isPassed,
+      status: a.status,
       submittedAt: a.submittedAt,
+      startedAt: a.startedAt,
     }));
 
-    // Scores over time (for graph) - last 10 attempts
-    const scoresOverTime = allAttempts.slice(0, 10).reverse().map(a => ({
+    // Scores over time (for graph) - last 10 completed attempts only
+    const scoresOverTime = completedAttempts.slice(0, 10).reverse().map(a => ({
       date: a.submittedAt,
       score: a.percentage,
       examTitle: a.examId?.title,
     }));
 
-    // Category-wise performance
+    // Category-wise performance (completed only)
     const categoryPerformance = {};
-    allAttempts.forEach(a => {
+    completedAttempts.forEach(a => {
       const category = a.examId?.category || 'other';
       if (!categoryPerformance[category]) {
         categoryPerformance[category] = {
@@ -110,6 +112,7 @@ const getDashboard = async (req, res) => {
         totalExamsAttempted,
         passedExams,
         failedExams,
+        inProgressExams: inProgressAttempts.length,
         averageScore: user.stats.averageScore.toFixed(2),
         highestScore: user.stats.highestScore,
         successRate: parseFloat(user.successRate),
@@ -308,8 +311,146 @@ const getUserBadges = async (req, res) => {
   }
 };
 
+/**
+ * Get global leaderboard
+ * GET /api/dashboard/leaderboard
+ */
+const getLeaderboard = async (req, res) => {
+  try {
+    const userId = req.auth.userId;
+
+    // Get all users with their stats, sorted by total points
+    const users = await User.find()
+      .select('name email clerkId stats badges')
+      .populate('badges', 'name points')
+      .sort({ 'stats.totalPoints': -1 })
+      .limit(100);
+
+    // Calculate rank for each user
+    const leaderboard = users.map((user, index) => ({
+      _id: user._id,
+      name: user.name,
+      email: user.email,
+      clerkId: user.clerkId,
+      rank: index + 1,
+      stats: {
+        totalExams: user.stats?.totalExams || 0,
+        passedExams: user.stats?.passedExams || 0,
+        averageScore: user.stats?.averageScore || 0,
+        totalPoints: user.stats?.totalPoints || 0,
+      },
+      badges: user.badges,
+    }));
+
+    // Find current user's rank
+    const userRank = leaderboard.find(entry => entry._id.toString() === userId.toString());
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        leaderboard,
+        userRank: userRank || null,
+      },
+    });
+  } catch (error) {
+    console.error('Get leaderboard error:', error);
+    
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to get leaderboard.',
+      error: process.env.NODE_ENV === 'development' ? error.message : undefined,
+    });
+  }
+};
+
+/**
+ * Get score trends
+ * GET /api/dashboard/trends
+ */
+const getScoreTrends = async (req, res) => {
+  try {
+    const userId = req.auth.userId;
+
+    // Get user's attempts
+    const attempts = await ExamAttempt.find({
+      userId,
+      status: { $in: ['completed', 'auto-submitted'] },
+    })
+    .populate('examId', 'title category')
+    .sort({ submittedAt: 1 })
+    .limit(20);
+
+    const trends = attempts.map(a => ({
+      date: a.submittedAt,
+      score: a.percentage,
+      examTitle: a.examId?.title || 'Unknown',
+      category: a.examId?.category || 'other',
+    }));
+
+    return res.status(200).json({
+      success: true,
+      data: trends,
+    });
+  } catch (error) {
+    console.error('Get score trends error:', error);
+    
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to get score trends.',
+      error: process.env.NODE_ENV === 'development' ? error.message : undefined,
+    });
+  }
+};
+
+/**
+ * Get recent exams
+ * GET /api/dashboard/recent-exams
+ */
+const getRecentExams = async (req, res) => {
+  try {
+    const userId = req.auth.userId;
+
+    // Get recent attempts
+    const attempts = await ExamAttempt.find({
+      userId,
+      status: { $in: ['completed', 'auto-submitted'] },
+    })
+    .populate('examId', 'title category difficulty')
+    .sort({ submittedAt: -1 })
+    .limit(10);
+
+    const recentExams = attempts.map(a => ({
+      id: a._id,
+      examId: a.examId?._id,
+      title: a.examId?.title || 'Unknown',
+      category: a.examId?.category || 'other',
+      difficulty: a.examId?.difficulty || 'medium',
+      score: a.score,
+      percentage: a.percentage,
+      isPassed: a.isPassed,
+      submittedAt: a.submittedAt,
+    }));
+
+    return res.status(200).json({
+      success: true,
+      data: recentExams,
+    });
+  } catch (error) {
+    console.error('Get recent exams error:', error);
+    
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to get recent exams.',
+      error: process.env.NODE_ENV === 'development' ? error.message : undefined,
+    });
+  }
+};
+
 module.exports = {
   getDashboard,
   getDetailedStats,
   getUserBadges,
+  getLeaderboard,
+  getScoreTrends,
+  getRecentExams,
 };

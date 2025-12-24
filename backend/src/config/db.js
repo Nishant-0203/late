@@ -2,7 +2,9 @@ const mongoose = require('mongoose');
 
 const connectDB = async () => {
   try {
-    const conn = await mongoose.connect(process.env.MONGODB_URI);
+    const conn = await mongoose.connect(process.env.MONGODB_URI, {
+      serverSelectionTimeoutMS: 5000, // Timeout after 5 seconds instead of 30
+    });
 
     console.log(`✅ MongoDB Connected: ${conn.connection.host}`);
     
@@ -21,7 +23,11 @@ const connectDB = async () => {
 
   } catch (error) {
     console.error(`❌ Error connecting to MongoDB: ${error.message}`);
-    process.exit(1);
+    console.warn('⚠️ Starting server without database connection...');
+    console.warn('⚠️ Database-dependent features will not work.');
+    console.warn('⚠️ Please check your MongoDB connection string and IP whitelist settings.');
+    // Don't exit - allow server to start for testing
+    // process.exit(1);
   }
 };
 
