@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 
 export default function PracticeExams({ exams }) {
   const navigate = useNavigate();
-
+ 
   if (!exams || exams.length === 0) {
     return (
       <div className="bg-dark-900 border border-dark-800 rounded-xl p-6">

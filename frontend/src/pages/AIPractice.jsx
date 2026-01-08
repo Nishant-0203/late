@@ -25,7 +25,7 @@ export default function AIPractice() {
   const popularTopics = [
     'JavaScript',
     'Python',
-    'React',
+    'React', 
     'Data Structures',
     'Algorithms',
     'Web Development',
