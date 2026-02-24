@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Flag, Grid3x3 } from 'lucide-react';
 import { useExamStore } from '@store/examStore';
@@ -43,6 +43,12 @@ export default function ExamAttempt() {
   const [showSubmit, setShowSubmit] = useState(false);
   const [currentViolation, setCurrentViolation] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+
+  // Guards against double-invocation (Strict Mode / rapid navigation)
+  const loadingRef = useRef(false);
+  // Stable ref so the timer interval always reads the latest timeRemaining
+  const timeRemainingRef = useRef(0);
+  const timerIntervalRef = useRef(null);
 
   // Enable security features
   const { isFullscreen } = useFullscreen(true);
@@ -105,36 +111,63 @@ export default function ExamAttempt() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [currentAttempt, loading, currentQuestionIndex, questions.length, nextQuestion, previousQuestion]);
 
+  // Keep ref in sync with store value
+  useEffect(() => {
+    timeRemainingRef.current = timeRemaining;
+  }, [timeRemaining]);
+
   // Load exam on mount
   useEffect(() => {
     loadExam();
-    
+
     // Cleanup on unmount
     return () => {
+      loadingRef.current = false;
+      if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
       clearExam();
     };
   }, [examId]);
 
-  // Timer countdown
+  // Timer countdown — single stable interval, reads time from ref
   useEffect(() => {
-    if (!currentAttempt || timeRemaining <= 0) return;
+    if (!currentAttempt) return;
 
-    const interval = setInterval(() => {
-      updateTime(timeRemaining - 1);
+    if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
+
+    timerIntervalRef.current = setInterval(() => {
+      const next = timeRemainingRef.current - 1;
+      if (next <= 0) {
+        clearInterval(timerIntervalRef.current);
+        timerIntervalRef.current = null;
+        updateTime(0);
+        handleTimeUp();
+        return;
+      }
+      updateTime(next);
     }, 1000);
 
-    return () => clearInterval(interval);
-  }, [currentAttempt, timeRemaining, updateTime]);
+    return () => {
+      if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
+    };
+  }, [currentAttempt]); // ← only restarts when the attempt itself changes
 
   // Load exam
   const loadExam = async () => {
+    // Prevent concurrent / double calls
+    if (loadingRef.current) return;
+    loadingRef.current = true;
+
     try {
       setLoading(true);
       const response = await attemptService.startAttempt(examId);
-      
+
       if (response.success) {
-        const { attempt, exam, questions: examQuestions } = response.data;
-        startAttempt(attempt, exam, examQuestions);
+        const { attempt, exam, questions: examQuestions, expiresAt } = response.data;
+        // Sync time to server: use expiresAt so network latency doesn't gift extra seconds
+        const serverTimeRemaining = expiresAt
+          ? Math.max(0, Math.round((new Date(expiresAt) - Date.now()) / 1000))
+          : exam.duration * 60;
+        startAttempt(attempt, exam, examQuestions, serverTimeRemaining);
         showNotification('success', 'Exam started successfully');
       }
     } catch (error) {
@@ -142,7 +175,7 @@ export default function ExamAttempt() {
       if (error?.attemptId) {
         const attemptId = error.attemptId;
         try {
-          // Resume the existing attempt
+          // Resume the existing attempt — backend calculates remaining time precisely
           const resumeResponse = await attemptService.resumeAttempt(attemptId);
           if (resumeResponse && resumeResponse.success && resumeResponse.data) {
             const { attempt, exam, questions: examQuestions, timeRemaining: resumedTime } = resumeResponse.data;

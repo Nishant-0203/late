@@ -34,7 +34,9 @@ export default function Dashboard() {
 
       setStats(statsData.data || {});
       setTrends(trendsData.data || []);
-      setBadges(badgesData.data?.earned || []);
+      const earnedBadges = (badgesData.data?.earned || []).map(b => ({ ...b, earned: true }));
+      const availableBadges = (badgesData.data?.available || []).map(b => ({ ...b, earned: false }));
+      setBadges([...earnedBadges, ...availableBadges]);
       setRecentExams(examsData.data || []);
     } catch (error) {
       console.error('Failed to load dashboard:', error);
