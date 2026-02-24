@@ -3,32 +3,20 @@ const createApp = require('./app');
 const connectDB = require('./config/db');
 const { validateClerkConfig } = require('./config/clerk');
 const { initializeDefaultBadges } = require('./utils/badgeEngine');
-
-// Validate environment variables
-const validateEnv = () => {
-  const required = ['PORT', 'MONGODB_URI', 'CLERK_PUBLISHABLE_KEY', 'CLERK_SECRET_KEY'];
-  
-  const missing = required.filter(key => !process.env[key]);
-  
-  if (missing.length > 0) {
-    console.error('❌ Missing required environment variables:', missing.join(', '));
-    console.error('Please check your .env file');
-    process.exit(1);
-  }
-};
+const { log } = require('./utils/logger');
+const { validateEnv } = require('./utils/envValidator');
 
 // Start server
 const startServer = async () => {
   try {
-    console.log('🚀 Starting MCQ Quiz Platform Server...\n');
+    log.info('🚀 Starting MCQ Quiz Platform Server...\n');
 
-    // Validate environment
+    // Validate environment variables
     validateEnv();
-    console.log('✅ Environment variables validated');
 
     // Validate Clerk configuration
     validateClerkConfig();
-    console.log('✅ Clerk configuration validated');
+    log.info('✅ Clerk configuration validated');
 
     // Connect to database
     await connectDB();
@@ -37,7 +25,7 @@ const startServer = async () => {
     try {
       await initializeDefaultBadges();
     } catch (error) {
-      console.warn('⚠️ Could not initialize badges (database not connected)');
+      log.warn('⚠️ Could not initialize badges (database not connected)');
     }
 
     // Create Express app
@@ -48,40 +36,40 @@ const startServer = async () => {
 
     // Start listening
     const server = app.listen(PORT, () => {
-      console.log(`\n✅ Server is running on port ${PORT}`);
-      console.log(`📍 Environment: ${process.env.NODE_ENV || 'development'}`);
-      console.log(`🌐 Health check: http://localhost:${PORT}/health`);
-      console.log(`📡 API endpoints: http://localhost:${PORT}/api`);
-      console.log('\n=== Available Routes ===');
-      console.log('Admin:      /api/admin/*');
-      console.log('Exams:      /api/exams/*');
-      console.log('Attempts:   /api/attempts/*');
-      console.log('Dashboard:  /api/dashboard/*');
-      console.log('AI:         /api/ai/*');
-      console.log('========================\n');
+      log.info(`\n✅ Server is running on port ${PORT}`);
+      log.info(`📍 Environment: ${process.env.NODE_ENV || 'development'}`);
+      log.info(`🌐 Health check: http://localhost:${PORT}/health`);
+      log.info(`📡 API endpoints: http://localhost:${PORT}/api`);
+      log.info('\n=== Available Routes ===');
+      log.info('Admin:      /api/admin/*');
+      log.info('Exams:      /api/exams/*');
+      log.info('Attempts:   /api/attempts/*');
+      log.info('Dashboard:  /api/dashboard/*');
+      log.info('AI:         /api/ai/*');
+      log.info('========================\n');
     });
 
     // Graceful shutdown
     const shutdown = async (signal) => {
-      console.log(`\n${signal} received, shutting down gracefully...`);
+      log.info(`\n${signal} received, shutting down gracefully...`);
       
       server.close(async () => {
-        console.log('✅ HTTP server closed');
+        log.info('✅ HTTP server closed');
         
         try {
           const mongoose = require('mongoose');
           await mongoose.connection.close();
-          console.log('✅ Database connection closed');
+          log.info('✅ Database connection closed');
           process.exit(0);
         } catch (error) {
-          console.error('❌ Error during shutdown:', error);
+          log.error('❌ Error during shutdown:', { error: error.message });
           process.exit(1);
         }
       });
 
       // Force shutdown after 10 seconds
       setTimeout(() => {
-        console.error('⚠️ Forced shutdown after timeout');
+        log.error('⚠️ Forced shutdown after timeout');
         process.exit(1);
       }, 10000);
     };
@@ -92,18 +80,18 @@ const startServer = async () => {
 
     // Handle uncaught exceptions
     process.on('uncaughtException', (error) => {
-      console.error('❌ Uncaught Exception:', error);
+      log.error('❌ Uncaught Exception:', { error: error.message, stack: error.stack });
       shutdown('uncaughtException');
     });
 
     // Handle unhandled promise rejections
     process.on('unhandledRejection', (reason, promise) => {
-      console.error('❌ Unhandled Rejection at:', promise, 'reason:', reason);
+      log.error('❌ Unhandled Rejection:', { reason, promise });
       shutdown('unhandledRejection');
     });
 
   } catch (error) {
-    console.error('❌ Failed to start server:', error);
+    log.error('❌ Failed to start server:', { error: error.message, stack: error.stack });
     process.exit(1);
   }
 };

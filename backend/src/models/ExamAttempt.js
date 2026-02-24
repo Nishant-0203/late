@@ -162,6 +162,13 @@ const examAttemptSchema = new mongoose.Schema({
 // Compound index for user exam attempts
 examAttemptSchema.index({ userId: 1, examId: 1, createdAt: -1 });
 examAttemptSchema.index({ examId: 1, score: -1 });
+// Additional indexes for performance
+examAttemptSchema.index({ userId: 1, status: 1 }); // For finding user's active attempts
+examAttemptSchema.index({ userId: 1, createdAt: -1 }); // For user's recent attempts
+examAttemptSchema.index({ examId: 1, status: 1 }); // For exam analytics
+examAttemptSchema.index({ status: 1 }); // For filtering by status
+examAttemptSchema.index({ score: -1 }); // For leaderboard queries
+examAttemptSchema.index({ percentage: -1 }); // For top performers
 
 // Check if attempt is still in progress
 examAttemptSchema.virtual('isInProgress').get(function() {

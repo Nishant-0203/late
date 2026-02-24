@@ -1,18 +1,31 @@
 import { createBrowserRouter } from 'react-router-dom';
+import { lazy, Suspense } from 'react';
 import App from './App';
+import Loader from '@components/common/Loader';
+
+// Import components that are needed immediately (above the fold)
 import Home from '@pages/Home';
 import Login from '@pages/Login';
 import Register from '@pages/Register';
-import RoleSelection from '@pages/RoleSelection';
-import Dashboard from '@pages/Dashboard';
-import Exams from '@pages/Exams';
-import ExamAttempt from '@pages/ExamAttempt';
-import Result from '@pages/Result';
-import AdminPanel from '@pages/AdminPanel';
-import Leaderboard from '@pages/Leaderboard';
-import AIPractice from '@pages/AIPractice';
-import NotFound from '@pages/NotFound';
 import ProtectedRoute from '@components/common/ProtectedRoute';
+
+// Lazy load other pages for code splitting
+const Dashboard = lazy(() => import('@pages/Dashboard'));
+const Exams = lazy(() => import('@pages/Exams'));
+const ExamAttempt = lazy(() => import('@pages/ExamAttempt'));
+const Result = lazy(() => import('@pages/Result'));
+const AdminPanel = lazy(() => import('@pages/AdminPanel'));
+const Leaderboard = lazy(() => import('@pages/Leaderboard'));
+const AIPractice = lazy(() => import('@pages/AIPractice'));
+const RoleSelection = lazy(() => import('@pages/RoleSelection'));
+const NotFound = lazy(() => import('@pages/NotFound'));
+
+// Wrapper component for Suspense
+const SuspenseWrapper = ({ children }) => (
+  <Suspense fallback={<Loader fullScreen message="Loading..." />}>
+    {children}
+  </Suspense>
+);
 
 export const router = createBrowserRouter([
   {
@@ -34,78 +47,100 @@ export const router = createBrowserRouter([
       {
         path: 'role-selection',
         element: (
-          <ProtectedRoute>
-            <RoleSelection />
-          </ProtectedRoute>
+          <SuspenseWrapper>
+            <ProtectedRoute>
+              <RoleSelection />
+            </ProtectedRoute>
+          </SuspenseWrapper>
         ),
       },
       {
         path: 'dashboard',
         element: (
-          <ProtectedRoute>
-            <Dashboard />
-          </ProtectedRoute>
+          <SuspenseWrapper>
+            <ProtectedRoute>
+              <Dashboard />
+            </ProtectedRoute>
+          </SuspenseWrapper>
         ),
       },
       {
         path: 'exams',
         element: (
-          <ProtectedRoute>
-            <Exams />
-          </ProtectedRoute>
+          <SuspenseWrapper>
+            <ProtectedRoute>
+              <Exams />
+            </ProtectedRoute>
+          </SuspenseWrapper>
         ),
       },
       {
         path: 'exam/:examId',
         element: (
-          <ProtectedRoute>
-            <ExamAttempt />
-          </ProtectedRoute>
+          <SuspenseWrapper>
+            <ProtectedRoute>
+              <ExamAttempt />
+            </ProtectedRoute>
+          </SuspenseWrapper>
         ),
       },
       {
         path: 'exams/:examId',
         element: (
-          <ProtectedRoute>
-            <ExamAttempt />
-          </ProtectedRoute>
+          <SuspenseWrapper>
+            <ProtectedRoute>
+              <ExamAttempt />
+            </ProtectedRoute>
+          </SuspenseWrapper>
         ),
       },
       {
         path: 'result/:attemptId',
         element: (
-          <ProtectedRoute>
-            <Result />
-          </ProtectedRoute>
+          <SuspenseWrapper>
+            <ProtectedRoute>
+              <Result />
+            </ProtectedRoute>
+          </SuspenseWrapper>
         ),
       },
       {
         path: 'leaderboard',
         element: (
-          <ProtectedRoute>
-            <Leaderboard />
-          </ProtectedRoute>
+          <SuspenseWrapper>
+            <ProtectedRoute>
+              <Leaderboard />
+            </ProtectedRoute>
+          </SuspenseWrapper>
         ),
       },
       {
         path: 'ai-practice',
         element: (
-          <ProtectedRoute>
-            <AIPractice />
-          </ProtectedRoute>
+          <SuspenseWrapper>
+            <ProtectedRoute>
+              <AIPractice />
+            </ProtectedRoute>
+          </SuspenseWrapper>
         ),
       },
       {
         path: 'admin',
         element: (
-          <ProtectedRoute requireAdmin>
-            <AdminPanel />
-          </ProtectedRoute>
+          <SuspenseWrapper>
+            <ProtectedRoute requireAdmin>
+              <AdminPanel />
+            </ProtectedRoute>
+          </SuspenseWrapper>
         ),
       },
       {
         path: '*',
-        element: <NotFound />,
+        element: (
+          <SuspenseWrapper>
+            <NotFound />
+          </SuspenseWrapper>
+        ),
       },
     ],
   },

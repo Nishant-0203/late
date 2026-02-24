@@ -54,32 +54,73 @@ const getAllExams = async (req, res) => {
       }
     }
 
-    const exams = await Exam.find(query)
-      .select('-createdBy')
-      .sort({ createdAt: -1, startTime: 1 });
-
-    // Add attempt info for each exam
-    const examsWithAttempts = await Promise.all(
-      exams.map(async (exam) => {
-        const attemptCount = await ExamAttempt.countDocuments({
-          userId,
-          examId: exam._id,
-          status: { $in: ['completed', 'auto-submitted'] },
-        });
-
-        const questionCount = await Question.countDocuments({ examId: exam._id });
-
-        return {
-          ...exam.toObject(),
-          questionCount,
-          userAttempts: attemptCount,
-          attemptsRemaining: Math.max(0, (exam.settings.maxAttempts || 1) - attemptCount),
-          isActive: exam.isActive,
-          isUpcoming: exam.isUpcoming,
-          hasEnded: exam.hasEnded,
-        };
-      })
-    );
+    // Use aggregation pipeline to avoid N+1 queries
+    const examsWithAttempts = await Exam.aggregate([
+      { $match: query },
+      { $sort: { createdAt: -1, startTime: 1 } },
+      {
+        $lookup: {
+          from: 'questions',
+          localField: '_id',
+          foreignField: 'examId',
+          as: 'questions',
+          pipeline: [{ $project: { _id: 1 } }],
+        },
+      },
+      {
+        $lookup: {
+          from: 'examattempts',
+          let: { examId: '$_id' },
+          pipeline: [
+            {
+              $match: {
+                $expr: {
+                  $and: [
+                    { $eq: ['$examId', '$$examId'] },
+                    { $eq: ['$userId', userId] },
+                    { $in: ['$status', ['completed', 'auto-submitted']] },
+                  ],
+                },
+              },
+            },
+            { $project: { _id: 1 } },
+          ],
+          as: 'userAttempts',
+        },
+      },
+      {
+        $addFields: {
+          questionCount: { $size: '$questions' },
+          userAttempts: { $size: '$userAttempts' },
+          attemptsRemaining: {
+            $max: [
+              0,
+              {
+                $subtract: [
+                  { $ifNull: ['$settings.maxAttempts', 1] },
+                  { $size: '$userAttempts' },
+                ],
+              },
+            ],
+          },
+          isActive: {
+            $and: [
+              { $eq: ['$isPublished', true] },
+              { $lte: ['$startTime', now] },
+              { $gte: ['$endTime', now] },
+            ],
+          },
+          isUpcoming: {
+            $and: [
+              { $eq: ['$isPublished', true] },
+              { $gt: ['$startTime', now] },
+            ],
+          },
+          hasEnded: { $lt: ['$endTime', now] },
+        },
+      },
+      { $project: { questions: 0, createdBy: 0 } },
+    ]);
 
     return res.status(200).json({
       success: true,

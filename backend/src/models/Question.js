@@ -110,7 +110,9 @@ questionSchema.virtual('accuracyRate').get(function() {
 });
 
 // Index for faster queries
-questionSchema.index({ examId: 1, order: 1 });
+questionSchema.index({ examId: 1, order: 1 }); // Compound index for ordering
+questionSchema.index({ difficulty: 1 });
+questionSchema.index({ 'analytics.totalAttempts': -1 }); // For popularity queries
 
 // Update question analytics
 questionSchema.methods.updateAnalytics = function(isCorrect, isSkipped) {

@@ -3,6 +3,9 @@ const cors = require('cors');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const morgan = require('morgan');
+const { log, logger } = require('./utils/logger');
+const { RATE_LIMIT, HTTP_STATUS } = require('./config/constants');
+const { AppError } = require('./utils/errors');
 
 // Import routes
 const adminRoutes = require('./routes/admin.routes');
@@ -54,19 +57,20 @@ const createApp = () => {
 
   // ===== LOGGING =====
   
+  // Use Winston logger stream for HTTP logging
   if (process.env.NODE_ENV === 'development') {
-    app.use(morgan('dev'));
+    app.use(morgan('dev', { stream: logger.stream }));
   } else {
-    app.use(morgan('combined'));
+    app.use(morgan('combined', { stream: logger.stream }));
   }
 
   // ===== RATE LIMITING =====
   
   const limiter = rateLimit({
-    windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS) || 15 * 60 * 1000, // 15 minutes
+    windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS) || RATE_LIMIT.WINDOW_MS,
     max: process.env.NODE_ENV === 'development' 
-      ? 1000 // Higher limit for development (React StrictMode causes double calls)
-      : parseInt(process.env.RATE_LIMIT_MAX_REQUESTS) || 100,
+      ? RATE_LIMIT.MAX_REQUESTS_DEV
+      : parseInt(process.env.RATE_LIMIT_MAX_REQUESTS) || RATE_LIMIT.MAX_REQUESTS,
     message: {
       success: false,
       message: 'Too many requests from this IP, please try again later.',
@@ -80,8 +84,8 @@ const createApp = () => {
 
   // Stricter rate limiting for sensitive operations
   const strictLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000, // 15 minutes
-    max: process.env.NODE_ENV === 'development' ? 200 : 20, // Higher limit for development
+    windowMs: RATE_LIMIT.WINDOW_MS,
+    max: process.env.NODE_ENV === 'development' ? RATE_LIMIT.STRICT_MAX_DEV : RATE_LIMIT.STRICT_MAX,
     message: {
       success: false,
       message: 'Too many attempts, please try again later.',
@@ -117,230 +121,11 @@ const createApp = () => {
   app.use('/api/ai', aiRoutes);
   app.use('/api/users', userRoutes);
 
-  // ===== TEST ROUTES (Remove in production) =====
-  
-  if (process.env.NODE_ENV === 'development') {
-    const User = require('./models/User');
-    const Exam = require('./models/Exam');
-    const Question = require('./models/Question');
-
-    // Test: Create sample exam with admin user
-    app.get('/api/test/create-exam', async (req, res) => {
-      try {
-        let admin = await User.findOne({ email: 'admin@test.com' });
-        if (!admin) {
-          admin = await User.create({
-            clerkUserId: 'test_admin_' + Date.now(),
-            email: 'admin@test.com',
-            name: 'Test Admin',
-            role: 'admin'
-          });
-        }
-        
-        const exam = await Exam.create({
-          title: 'JavaScript Fundamentals Quiz',
-          description: 'Test your knowledge of JavaScript basics including variables, functions, and arrays',
-          category: 'programming',
-          difficulty: 'medium',
-          duration: 30,
-          totalMarks: 50,
-          passingMarks: 20,
-          startTime: new Date('2025-01-01'),
-          endTime: new Date('2026-12-31'),
-          createdBy: admin._id,
-          isPublished: true,
-          instructions: 'Answer all questions to the best of your ability.'
-        });
-        
-        res.json({ 
-          success: true, 
-          message: 'Test exam created successfully',
-          data: { 
-            examId: exam._id, 
-            adminId: admin._id,
-            exam: exam 
-          }
-        });
-      } catch (error) {
-        res.status(500).json({ success: false, error: error.message });
-      }
-    });
-
-    // Test: Add questions to exam
-    app.get('/api/test/create-questions/:examId', async (req, res) => {
-      try {
-        const questions = await Question.insertMany([
-          {
-            examId: req.params.examId,
-            questionText: 'What is the correct syntax for declaring a variable in JavaScript?',
-            options: {
-              A: 'var x = 5;',
-              B: 'variable x = 5;',
-              C: 'v x = 5;',
-              D: 'int x = 5;'
-            },
-            correctOption: 'A',
-            explanation: 'In JavaScript, variables are declared using var, let, or const keywords.',
-            marks: 5,
-            difficulty: 'easy',
-            order: 0
-          },
-          {
-            examId: req.params.examId,
-            questionText: 'Which method adds an element to the end of an array?',
-            options: {
-              A: 'append()',
-              B: 'push()',
-              C: 'add()',
-              D: 'insert()'
-            },
-            correctOption: 'B',
-            explanation: 'The push() method adds one or more elements to the end of an array.',
-            marks: 5,
-            difficulty: 'easy',
-            order: 1
-          },
-          {
-            examId: req.params.examId,
-            questionText: 'What does the strict equality operator "===" check?',
-            options: {
-              A: 'Value only',
-              B: 'Type only',
-              C: 'Both value and type',
-              D: 'Neither value nor type'
-            },
-            correctOption: 'C',
-            explanation: 'The === operator checks both value and type, unlike == which only checks value.',
-            marks: 5,
-            difficulty: 'medium',
-            order: 2
-          },
-          {
-            examId: req.params.examId,
-            questionText: 'Which of the following is NOT a JavaScript data type?',
-            options: {
-              A: 'String',
-              B: 'Boolean',
-              C: 'Float',
-              D: 'Undefined'
-            },
-            correctOption: 'C',
-            explanation: 'JavaScript uses "Number" for all numeric values, there is no separate Float type.',
-            marks: 5,
-            difficulty: 'medium',
-            order: 3
-          },
-          {
-            examId: req.params.examId,
-            questionText: 'What is the output of: typeof null?',
-            options: {
-              A: 'null',
-              B: 'undefined',
-              C: 'object',
-              D: 'number'
-            },
-            correctOption: 'C',
-            explanation: 'typeof null returns "object" - this is a known quirk in JavaScript.',
-            marks: 5,
-            difficulty: 'hard',
-            order: 4
-          }
-        ]);
-        
-        res.json({ 
-          success: true, 
-          message: `${questions.length} questions added successfully`,
-          count: questions.length,
-          questions: questions 
-        });
-      } catch (error) {
-        res.status(500).json({ success: false, error: error.message });
-      }
-    });
-
-    // Test: Get all exams (no auth required)
-    app.get('/api/test/exams', async (req, res) => {
-      try {
-        const exams = await Exam.find({ isPublished: true })
-          .populate('createdBy', 'name email');
-        
-        const examsWithQuestionCount = await Promise.all(
-          exams.map(async (exam) => {
-            const questionCount = await Question.countDocuments({ examId: exam._id });
-            return {
-              ...exam.toObject(),
-              questionCount
-            };
-          })
-        );
-        
-        res.json({ 
-          success: true, 
-          count: examsWithQuestionCount.length, 
-          exams: examsWithQuestionCount 
-        });
-      } catch (error) {
-        res.status(500).json({ success: false, error: error.message });
-      }
-    });
-
-    // Test: Get exam questions (no auth)
-    app.get('/api/test/exam/:examId/questions', async (req, res) => {
-      try {
-        const exam = await Exam.findById(req.params.examId);
-        const questions = await Question.find({ examId: req.params.examId })
-          .sort({ order: 1 });
-        
-        res.json({ 
-          success: true,
-          exam: {
-            title: exam.title,
-            totalMarks: exam.totalMarks,
-            duration: exam.duration
-          },
-          count: questions.length,
-          questions: questions 
-        });
-      } catch (error) {
-        res.status(500).json({ success: false, error: error.message });
-      }
-    });
-
-    // Test: AI Question Generation (no auth)
-    app.post('/api/test/ai-generate', async (req, res) => {
-      try {
-        const { category, difficulty, numberOfQuestions, topic } = req.body;
-        
-        // Import the AI controller function
-        const aiController = require('./controllers/ai.controller');
-        
-        // Create a mock request/response to call the controller
-        const mockReq = {
-          body: { category, difficulty, numberOfQuestions, topic }
-        };
-        
-        const mockRes = {
-          json: (data) => res.json(data),
-          status: function(code) {
-            res.status(code);
-            return this;
-          }
-        };
-        
-        await aiController.generateExam(mockReq, mockRes);
-      } catch (error) {
-        res.status(500).json({ success: false, error: error.message });
-      }
-    });
-
-    console.log('🧪 Test routes enabled at /api/test/*');
-  }
-
   // ===== ERROR HANDLING =====
   
-  // 404 handler
+  // 404 handler  - Route not found
   app.use((req, res) => {
-    res.status(404).json({
+    res.status(HTTP_STATUS.NOT_FOUND).json({
       success: false,
       message: 'Route not found',
       path: req.path,
@@ -349,11 +134,16 @@ const createApp = () => {
 
   // Global error handler
   app.use((err, req, res, next) => {
-    console.error('Error:', err);
+    // Log error
+    if (err.isOperational) {
+      log.warn('Operational error:', { message: err.message, statusCode: err.statusCode, path: req.path });
+    } else {
+      log.error('Non-operational error:', { message: err.message, stack: err.stack, path: req.path });
+    }
 
     // CORS error
     if (err.message === 'Not allowed by CORS') {
-      return res.status(403).json({
+      return res.status(HTTP_STATUS.FORBIDDEN).json({
         success: false,
         message: 'CORS policy violation',
       });
@@ -361,32 +151,42 @@ const createApp = () => {
 
     // JWT/Auth errors
     if (err.name === 'UnauthorizedError' || err.message?.includes('token')) {
-      return res.status(401).json({
+      return res.status(HTTP_STATUS.UNAUTHORIZED).json({
         success: false,
         message: 'Unauthorized - Invalid or missing token',
       });
     }
 
     // Validation errors
-    if (err.name === 'ValidationError') {
-      return res.status(400).json({
+    if (err.name === 'ValidationError' || err.constructor.name === 'ValidationError') {
+      return res.status(HTTP_STATUS.BAD_REQUEST).json({
         success: false,
-        message: 'Validation error',
+        message: err.message || 'Validation error',
         errors: err.errors,
       });
     }
 
     // MongoDB duplicate key error
     if (err.code === 11000) {
-      return res.status(409).json({
+      return res.status(HTTP_STATUS.CONFLICT).json({
         success: false,
         message: 'Duplicate entry',
-        field: Object.keys(err.keyPattern)[0],
+        field: Object.keys(err.keyPattern || {})[0],
+      });
+    }
+
+    // Handle custom AppError instances
+    if (err instanceof AppError) {
+      return res.status(err.statusCode).json({
+        success: false,
+        message: err.message,
+        ...(err.errors && { errors: err.errors }),
+        ...(process.env.NODE_ENV === 'development' && { stack: err.stack }),
       });
     }
 
     // Default error
-    res.status(err.status || 500).json({
+    res.status(err.statusCode || HTTP_STATUS.INTERNAL_SERVER_ERROR).json({
       success: false,
       message: err.message || 'Internal server error',
       ...(process.env.NODE_ENV === 'development' && { stack: err.stack }),

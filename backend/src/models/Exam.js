@@ -205,6 +205,13 @@ examSchema.virtual('hasEnded').get(function() {
 examSchema.index({ isPublished: 1, startTime: 1, endTime: 1 });
 examSchema.index({ category: 1, difficulty: 1 });
 examSchema.index({ createdBy: 1 });
+examSchema.index({ isPractice: 1, createdBy: 1 }); // For practice exams
+examSchema.index({ category: 1, isPublished: 1 }); // For filtered lists
+examSchema.index({ difficulty: 1, isPublished: 1 }); // For filtered lists
+examSchema.index({ createdAt: -1 }); // For sorting by newest
+examSchema.index({ 'analytics.totalAttempts': -1 }); // For popular exams
+// Compound index for common query pattern
+examSchema.index({ isPublished: 1, endTime: -1, category: 1 });
 
 // Update analytics after attempt
 examSchema.methods.updateAnalytics = async function(attemptScore) {

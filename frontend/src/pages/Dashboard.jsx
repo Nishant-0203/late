@@ -24,7 +24,7 @@ export default function Dashboard() {
 
   const loadDashboardData = async () => {
     try {
-      setLoading(true);
+      setLoading(true); 
       const [statsData, trendsData, badgesData, examsData] = await Promise.all([
         dashboardService.getUserStats(),
         dashboardService.getScoreTrends(),

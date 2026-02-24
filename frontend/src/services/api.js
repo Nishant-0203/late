@@ -1,7 +1,9 @@
 import axios from 'axios';
+import { API_CONFIG, ERROR_MESSAGES } from '@/config/constants';
 
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:5000',
+  baseURL: API_CONFIG.BASE_URL,
+  timeout: API_CONFIG.TIMEOUT,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -43,12 +45,13 @@ api.interceptors.response.use(
   (error) => {
     if (error.response) {
       // Server responded with error
-      const message = error.response.data?.message || 'An error occurred';
+      const message = error.response.data?.message || ERROR_MESSAGES.SERVER_ERROR;
       
       switch (error.response.status) {
         case 401:
           // Unauthorized - redirect to login
           if (window.location.pathname !== '/login') {
+            console.error(ERROR_MESSAGES.UNAUTHORIZED);
             window.location.href = '/login';
           }
           break;
@@ -68,8 +71,8 @@ api.interceptors.response.use(
       return Promise.reject(error.response.data);
     } else if (error.request) {
       // Request made but no response
-      console.error('Network error: No response from server');
-      return Promise.reject({ message: 'Network error. Please check your connection.' });
+      console.error(ERROR_MESSAGES.NETWORK_ERROR);
+      return Promise.reject({ message: ERROR_MESSAGES.NETWORK_ERROR });
     } else {
       // Error in request configuration
       console.error('Request error:', error.message);

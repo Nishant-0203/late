@@ -97,6 +97,12 @@ const userSchema = new mongoose.Schema({
   toObject: { virtuals: true },
 });
 
+// Indexes for performance optimization (clerkUserId and email already have unique indexes from field definitions)
+userSchema.index({ role: 1 });
+userSchema.index({ 'stats.averageScore': -1 }); // For leaderboard queries
+userSchema.index({ 'stats.totalExams': -1 }); // For sorting by activity
+userSchema.index({ lastActive: -1 }); // For active users queries
+
 // Virtual for success rate
 userSchema.virtual('successRate').get(function() {
   if (!this.stats || this.stats.totalExams === 0) return 0;
