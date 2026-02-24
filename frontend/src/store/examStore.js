@@ -20,7 +20,9 @@ export const useExamStore = create((set, get) => ({
     if (attempt.answers && Array.isArray(attempt.answers)) {
       attempt.answers.forEach(ans => {
         if (ans.selectedOption) {
-          answersMap[ans.questionId] = ans.selectedOption;
+          // Ensure questionId is a string for object key
+          const qid = typeof ans.questionId === 'object' ? ans.questionId.toString() : String(ans.questionId);
+          answersMap[qid] = ans.selectedOption;
         }
       });
     }
@@ -53,8 +55,13 @@ export const useExamStore = create((set, get) => ({
 
   // Save answer
   saveAnswer: (questionId, answer) => {
+    // Ensure questionId is a string for consistent object key usage
+    const qid = String(questionId);
     set((state) => ({
-      answers: { ...state.answers, [questionId]: answer },
+      answers: {
+        ...state.answers,
+        [qid]: answer === null ? undefined : answer, // Use undefined to remove, null might be stored
+      },
     }));
   },
 
@@ -92,6 +99,8 @@ export const useExamStore = create((set, get) => ({
   isCurrentQuestionAnswered: () => {
     const { questions, currentQuestionIndex, answers } = get();
     const currentQuestion = questions[currentQuestionIndex];
-    return currentQuestion && answers[currentQuestion._id] !== undefined;
+    if (!currentQuestion) return false;
+    const questionId = String(currentQuestion._id);
+    return answers[questionId] !== undefined && answers[questionId] !== null;
   },
 }));

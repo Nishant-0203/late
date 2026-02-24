@@ -84,6 +84,27 @@ export default function ExamAttempt() {
     }
   }, [isFullscreen, currentAttempt, violations.length, handleViolation, loading]);
 
+  // Keyboard navigation (Arrow keys)
+  useEffect(() => {
+    if (!currentAttempt || loading) return;
+
+    const handleKeyDown = (e) => {
+      // Ignore if user is typing in an input field
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+
+      if (e.key === 'ArrowRight' && currentQuestionIndex < questions.length - 1) {
+        e.preventDefault();
+        nextQuestion();
+      } else if (e.key === 'ArrowLeft' && currentQuestionIndex > 0) {
+        e.preventDefault();
+        previousQuestion();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [currentAttempt, loading, currentQuestionIndex, questions.length, nextQuestion, previousQuestion]);
+
   // Load exam on mount
   useEffect(() => {
     loadExam();
@@ -148,13 +169,20 @@ export default function ExamAttempt() {
   // Handle answer selection
   const handleAnswerSelect = async (answer) => {
     const currentQuestion = questions[currentQuestionIndex];
-    saveAnswer(currentQuestion.id, answer);
+    const questionId = String(currentQuestion._id);
+    
+    saveAnswer(questionId, answer);
 
     // Submit answer to backend
     try {
-      await attemptService.submitAnswer(currentAttempt._id, currentQuestion.id, answer);
+      await attemptService.submitAnswer(currentAttempt._id, questionId, answer);
+      // Visual feedback for successful save
+      if (answer) {
+        showNotification('success', `Answer ${answer} saved!`, 1000);
+      }
     } catch (error) {
       console.error('Failed to save answer:', error);
+      showNotification('error', 'Failed to save answer. Please try again.');
     }
   };
 
@@ -223,19 +251,35 @@ export default function ExamAttempt() {
             <Timer timeLeft={timeRemaining} onTimeUp={handleTimeUp} />
             <button
               onClick={handleSubmitClick}
-              className="px-6 py-2.5 bg-primary-600 hover:bg-primary-700 text-white font-medium rounded-lg transition-colors flex items-center space-x-2"
+              className={`px-6 py-2.5 font-medium rounded-lg transition-all flex items-center space-x-2 ${
+                answeredCount === questions.length
+                  ? 'bg-green-600 hover:bg-green-700 text-white shadow-lg shadow-green-500/20 animate-pulse'
+                  : 'bg-primary-600 hover:bg-primary-700 text-white'
+              }`}
             >
               <Flag className="w-4 h-4" />
-              <span>Submit</span>
+              <span>{answeredCount === questions.length ? 'Submit Exam' : 'Submit'}</span>
             </button>
           </div>
         </div>
 
         {/* Progress Bar */}
         <div className="mt-4">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-xs text-dark-500">
+              💡 Arrow keys: Navigate | A/B/C/D: Select answer
+            </span>
+            <span className={`text-xs font-medium ${
+              answeredCount === questions.length ? 'text-green-400' : 'text-dark-500'
+            }`}>
+              {answeredCount === questions.length ? '✓ All questions answered!' : `Progress: ${Math.round((answeredCount / questions.length) * 100)}%`}
+            </span>
+          </div>
           <div className="w-full bg-dark-800 rounded-full h-2">
             <div
-              className="bg-primary-600 h-2 rounded-full transition-all duration-300"
+              className={`h-2 rounded-full transition-all duration-300 ${
+                answeredCount === questions.length ? 'bg-green-500' : 'bg-primary-600'
+              }`}
               style={{ width: `${progress}%` }}
             />
           </div>
@@ -248,8 +292,9 @@ export default function ExamAttempt() {
         <div className="flex-1 overflow-y-auto p-6">
           <div className="max-w-4xl mx-auto">
             <Question
+              key={currentQuestion._id}
               question={currentQuestion}
-              selectedAnswer={answers[currentQuestion._id]}
+              selectedAnswer={answers[String(currentQuestion._id)]}
               onAnswerSelect={handleAnswerSelect}
               questionNumber={currentQuestionIndex + 1}
             />
@@ -259,20 +304,29 @@ export default function ExamAttempt() {
               <button
                 onClick={previousQuestion}
                 disabled={currentQuestionIndex === 0}
-                className="px-6 py-3 bg-dark-800 hover:bg-dark-700 text-white font-medium rounded-lg disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center space-x-2"
+                className="px-6 py-3 bg-dark-800 hover:bg-dark-700 text-white font-medium rounded-lg disabled:opacity-50 disabled:cursor-not-allowed transition-all hover:shadow-lg flex items-center space-x-2"
               >
                 <ChevronLeft className="w-5 h-5" />
                 <span>Previous</span>
               </button>
               
-              <span className="text-dark-500 text-sm">
-                {answeredCount} / {questions.length} answered
-              </span>
+              <div className="text-center">
+                <span className="text-dark-500 text-sm block">
+                  {answeredCount} / {questions.length} answered
+                </span>
+                <div className="mt-1">
+                  <span className={`text-xs font-medium ${
+                    answeredCount === questions.length ? 'text-green-400' : 'text-yellow-400'
+                  }`}>
+                    {answeredCount === questions.length ? '✓ All answered!' : `${questions.length - answeredCount} remaining`}
+                  </span>
+                </div>
+              </div>
 
               <button
                 onClick={nextQuestion}
                 disabled={currentQuestionIndex === questions.length - 1}
-                className="px-6 py-3 bg-dark-800 hover:bg-dark-700 text-white font-medium rounded-lg disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center space-x-2"
+                className="px-6 py-3 bg-primary-600 hover:bg-primary-700 text-white font-medium rounded-lg disabled:opacity-50 disabled:cursor-not-allowed transition-all hover:shadow-lg flex items-center space-x-2"
               >
                 <span>Next</span>
                 <ChevronRight className="w-5 h-5" />
@@ -289,21 +343,26 @@ export default function ExamAttempt() {
           </div>
           
           <div className="grid grid-cols-5 gap-2">
-            {questions.map((q, index) => (
-              <button
-                key={q.id}
-                onClick={() => goToQuestion(index)}
-                className={`aspect-square rounded-lg border-2 font-medium text-sm transition-all ${
-                  index === currentQuestionIndex
-                    ? 'bg-primary-600 border-primary-500 text-white'
-                    : answers[q.id]
-                    ? 'bg-green-500/20 border-green-500/30 text-green-400 hover:bg-green-500/30'
-                    : 'bg-dark-800 border-dark-700 text-dark-400 hover:border-dark-600'
-                }`}
-              >
-                {index + 1}
-              </button>
-            ))}
+            {questions.map((q, index) => {
+              const questionId = String(q._id);
+              const isAnswered = answers[questionId] !== undefined && answers[questionId] !== null;
+              
+              return (
+                <button
+                  key={questionId}
+                  onClick={() => goToQuestion(index)}
+                  className={`aspect-square rounded-lg border-2 font-medium text-sm transition-all ${
+                    index === currentQuestionIndex
+                      ? 'bg-primary-600 border-primary-500 text-white'
+                      : isAnswered
+                      ? 'bg-green-500/20 border-green-500/30 text-green-400 hover:bg-green-500/30'
+                      : 'bg-dark-800 border-dark-700 text-dark-400 hover:border-dark-600'
+                  }`}
+                >
+                  {index + 1}
+                </button>
+              );
+            })}
           </div>
 
           <div className="mt-6 space-y-2 text-sm">

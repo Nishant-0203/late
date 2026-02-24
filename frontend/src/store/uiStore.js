@@ -12,9 +12,9 @@ export const useUIStore = create((set) => ({
   setLoading: (isLoading, message = '') => set({ isLoading, loadingMessage: message }),
 
   // Show notification
-  showNotification: (type, message) => {
+  showNotification: (type, message, duration = 5000) => {
     set({ notification: { type, message, id: Date.now() } });
-    setTimeout(() => set({ notification: null }), 5000);
+    setTimeout(() => set({ notification: null }), duration);
   },
 
   // Clear notification

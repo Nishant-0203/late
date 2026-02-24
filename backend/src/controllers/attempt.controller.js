@@ -99,7 +99,12 @@ const startExam = async (req, res) => {
       success: true,
       message: 'Exam started successfully.',
       data: {
-        attemptId: attempt._id,
+        attempt: {
+          _id: attempt._id,
+          answers: attempt.answers,
+          violations: attempt.violations || [],
+          startedAt: attempt.startedAt,
+        },
         exam: {
           id: exam._id,
           title: exam.title,
@@ -112,7 +117,7 @@ const startExam = async (req, res) => {
           settings: exam.settings,
         },
         questions: finalQuestions.map(q => ({
-          id: q._id,
+          _id: q._id,
           questionText: q.questionText,
           options: q.options,
           marks: q.marks,
@@ -153,7 +158,7 @@ const saveAnswer = async (req, res) => {
 
     // Find the answer index
     const answerIndex = attempt.answers.findIndex(
-      a => a.questionId.toString() === questionId
+      a => a.questionId.toString() === questionId.toString()
     );
 
     if (answerIndex === -1) {
@@ -518,7 +523,7 @@ const resumeAttempt = async (req, res) => {
           settings: exam.settings,
         },
         questions: questions.map(q => ({
-          id: q._id,
+          _id: q._id,
           questionText: q.questionText,
           options: q.options,
           marks: q.marks,
