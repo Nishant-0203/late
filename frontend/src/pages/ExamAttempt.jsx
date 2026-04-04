@@ -52,18 +52,32 @@ export default function ExamAttempt() {
   const timerIntervalRef = useRef(null);
 
   // Enable security features
-  const { isFullscreen } = useFullscreen(true);
+  const { isFullscreen, enterFullscreen } = useFullscreen(true);
   useExamSecurity(true);
+
+  // Time tracker for debouncing violations globally
+  const lastAuthViolationTime = useRef(0);
 
   // Handle tab switching / violations
   const handleViolation = useCallback(
     (violation) => {
-      addViolation(violation);
-      setCurrentViolation(violation);
+      const now = Date.now();
+      // Prevent multiple violations under 1.5 seconds (e.g. FULLSCREEN_EXIT + WINDOW_BLUR)
+      if (now - lastAuthViolationTime.current < 1500) {
+        return;
+      }
+      lastAuthViolationTime.current = now;
+
+      // Make sure count is accurate based on state length
+      const actualCount = violations.length + 1;
+      const reportedViolation = { ...violation, count: actualCount };
+
+      addViolation(reportedViolation);
+      setCurrentViolation(reportedViolation);
       setShowWarning(true);
 
       // Auto-submit on 3rd violation
-      if (violation.count >= 3) {
+      if (actualCount >= 3) {
         setTimeout(() => {
           handleAutoSubmit();
         }, 2000);
@@ -71,13 +85,32 @@ export default function ExamAttempt() {
 
       // Report to backend
       if (currentAttempt) {
-        attemptService.reportViolation(currentAttempt._id, violation.type).catch(console.error);
+        attemptService.reportViolation(currentAttempt._id, reportedViolation.type).catch(console.error);
       }
     },
-    [currentAttempt, addViolation]
+    [currentAttempt, addViolation, violations.length]
   );
 
   useTabSwitch(handleViolation, !!currentAttempt);
+
+  // Re-enter fullscreen when user dismisses the warning or comes back
+  useEffect(() => {
+    const handleReEnter = () => {
+      if (!showWarning && currentAttempt && !isFullscreen) {
+        enterFullscreen();
+      }
+    };
+    
+    // Attempt re-entry when visibility changes back to visible
+    const handleVis = () => {
+      if (!document.hidden && currentAttempt && !showWarning) {
+        enterFullscreen();
+      }
+    };
+    
+    document.addEventListener('visibilitychange', handleVis);
+    return () => document.removeEventListener('visibilitychange', handleVis);
+  }, [showWarning, currentAttempt, isFullscreen, enterFullscreen]);
 
   // Disable default browser zoom
   useEffect(() => {
@@ -449,7 +482,12 @@ export default function ExamAttempt() {
       {/* Modals */}
       <WarningModal
         isOpen={showWarning}
-        onClose={() => setShowWarning(false)}
+        onClose={() => {
+          setShowWarning(false);
+          if (!isFullscreen) {
+            enterFullscreen();
+          }
+        }}
         violation={currentViolation}
         remainingAttempts={Math.max(0, 3 - violations.length)}
       />
