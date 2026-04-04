@@ -1,3 +1,4 @@
+const { log } = require('../utils/logger');
 const Question = require('../models/Question');
 
 /**
@@ -83,7 +84,7 @@ const calculateScore = async (answers, exam) => {
       processedAnswers,
     };
   } catch (error) {
-    console.error('Score calculation error:', error);
+    log.error('Score calculation error:', error);
     throw new Error('Failed to calculate score');
   }
 };
@@ -114,7 +115,7 @@ const calculateRank = async (attemptId, examId) => {
 
     return higherScoreCount + 1;
   } catch (error) {
-    console.error('Rank calculation error:', error);
+    log.error('Rank calculation error:', error);
     return null;
   }
 };
@@ -142,7 +143,7 @@ const calculatePercentile = async (score, examId) => {
     const percentile = (lowerScoreCount / totalAttempts) * 100;
     return parseFloat(percentile.toFixed(2));
   } catch (error) {
-    console.error('Percentile calculation error:', error);
+    log.error('Percentile calculation error:', error);
     return null;
   }
 };

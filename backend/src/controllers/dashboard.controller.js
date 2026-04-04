@@ -1,3 +1,4 @@
+const { log } = require('../utils/logger');
 const User = require('../models/User');
 const ExamAttempt = require('../models/ExamAttempt');
 const Exam = require('../models/Exam');
@@ -159,7 +160,7 @@ const getDashboard = async (req, res) => {
       data: dashboard,
     });
   } catch (error) {
-    console.error('Get dashboard error:', error);
+    log.error('Get dashboard error:', error);
     
     return res.status(500).json({
       success: false,
@@ -275,7 +276,7 @@ const getDetailedStats = async (req, res) => {
       data: stats,
     });
   } catch (error) {
-    console.error('Get detailed stats error:', error);
+    log.error('Get detailed stats error:', error);
     
     return res.status(500).json({
       success: false,
@@ -314,7 +315,7 @@ const getUserBadges = async (req, res) => {
       },
     });
   } catch (error) {
-    console.error('Get user badges error:', error);
+    log.error('Get user badges error:', error);
     
     return res.status(500).json({
       success: false,
@@ -405,7 +406,7 @@ const getLeaderboard = async (req, res) => {
       },
     });
   } catch (error) {
-    console.error('Get leaderboard error:', error);
+    log.error('Get leaderboard error:', error);
     
     return res.status(500).json({
       success: false,
@@ -444,7 +445,7 @@ const getScoreTrends = async (req, res) => {
       data: trends,
     });
   } catch (error) {
-    console.error('Get score trends error:', error);
+    log.error('Get score trends error:', error);
     
     return res.status(500).json({
       success: false,
@@ -488,7 +489,7 @@ const getRecentExams = async (req, res) => {
       data: recentExams,
     });
   } catch (error) {
-    console.error('Get recent exams error:', error);
+    log.error('Get recent exams error:', error);
     
     return res.status(500).json({
       success: false,

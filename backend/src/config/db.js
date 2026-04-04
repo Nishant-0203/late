@@ -26,11 +26,9 @@ const connectDB = async () => {
 
   } catch (error) {
     log.error(`❌ Error connecting to MongoDB: ${error.message}`);
-    log.warn('⚠️ Starting server without database connection...');
-    log.warn('⚠️ Database-dependent features will not work.');
-    log.warn('⚠️ Please check your MongoDB connection string and IP whitelist settings.');
-    // Don't exit - allow server to start for testing
-    // process.exit(1);
+    log.error('❌ Server cannot start without database connection.');
+    log.error('⚠️ Please check your MongoDB connection string and IP whitelist settings.');
+    process.exit(1);
   }
 };
 

@@ -1,3 +1,4 @@
+const { log } = require('../utils/logger');
 const Badge = require('../models/Badge');
 const User = require('../models/User');
 
@@ -39,7 +40,7 @@ const checkAndAwardBadges = async (userId) => {
 
     return newBadges;
   } catch (error) {
-    console.error('Badge checking error:', error);
+    log.error('Badge checking error:', error);
     return [];
   }
 };
@@ -125,7 +126,7 @@ const calculateStreak = async (userId) => {
 
     return streak;
   } catch (error) {
-    console.error('Streak calculation error:', error);
+    log.error('Streak calculation error:', error);
     return 0;
   }
 };
@@ -151,7 +152,7 @@ const getBadgeStats = async (userId) => {
 
     return stats;
   } catch (error) {
-    console.error('Badge stats error:', error);
+    log.error('Badge stats error:', error);
     return null;
   }
 };
@@ -181,7 +182,7 @@ const getAvailableBadges = async (userId) => {
 
     return availableBadges;
   } catch (error) {
-    console.error('Available badges error:', error);
+    log.error('Available badges error:', error);
     return [];
   }
 };
@@ -240,7 +241,7 @@ const initializeDefaultBadges = async () => {
     // Check if database is connected
     const mongoose = require('mongoose');
     if (mongoose.connection.readyState !== 1) {
-      console.log('⚠️ Database not connected, skipping badge initialization');
+      log.info('⚠️ Database not connected, skipping badge initialization');
       return;
     }
 
@@ -508,9 +509,9 @@ const initializeDefaultBadges = async () => {
       );
     }
 
-    console.log('✅ Default badges initialized');
+    log.info('✅ Default badges initialized');
   } catch (error) {
-    console.error('❌ Failed to initialize badges:', error);
+    log.error('❌ Failed to initialize badges:', error);
   }
 };
 

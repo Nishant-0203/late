@@ -1,5 +1,6 @@
 const ExamAttempt = require('../models/ExamAttempt');
 const Exam = require('../models/Exam');
+const { log } = require('../utils/logger');
 
 /**
  * Middleware to enforce exam security and proctoring rules
@@ -76,7 +77,7 @@ const examSecurity = {
 
       return res.status(200).json(response);
     } catch (error) {
-      console.error('Exam security violation logging error:', error);
+      log.error('Exam security violation logging error:', { error });
       
       return res.status(500).json({
         success: false,
@@ -133,7 +134,7 @@ const examSecurity = {
       req.exam = exam;
       next();
     } catch (error) {
-      console.error('Exam timing validation error:', error);
+      log.error('Exam timing validation error:', { error });
       
       return res.status(500).json({
         success: false,
@@ -189,7 +190,7 @@ const examSecurity = {
       req.attemptsUsed = completedAttempts;
       next();
     } catch (error) {
-      console.error('Max attempts validation error:', error);
+      log.error('Max attempts validation error:', { error });
       
       return res.status(500).json({
         success: false,
@@ -227,7 +228,7 @@ const examSecurity = {
       req.attempt = attempt;
       next();
     } catch (error) {
-      console.error('Attempt ownership validation error:', error);
+      log.error('Attempt ownership validation error:', { error });
       
       return res.status(500).json({
         success: false,

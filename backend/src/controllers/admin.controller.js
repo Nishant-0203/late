@@ -1,3 +1,4 @@
+const { log } = require('../utils/logger');
 const Exam = require('../models/Exam');
 const Question = require('../models/Question');
 const ExamAttempt = require('../models/ExamAttempt');
@@ -62,7 +63,7 @@ const createExam = async (req, res) => {
     });
 
     // Create questions if provided
-    console.log('📋 Received questions:', questions ? questions.length : 0, 'questions');
+    log.info('📋 Received questions:', questions ? questions.length : 0, 'questions');
     if (questions && Array.isArray(questions) && questions.length > 0) {
       const questionDocs = questions.map((q) => {
         // Convert array format to object format for database
@@ -90,9 +91,9 @@ const createExam = async (req, res) => {
         };
       });
 
-      console.log('💾 Inserting questions into database...');
+      log.info('💾 Inserting questions into database...');
       const insertedQuestions = await Question.insertMany(questionDocs);
-      console.log(`✅ Successfully inserted ${insertedQuestions.length} questions`);
+      log.info(`✅ Successfully inserted ${insertedQuestions.length} questions`);
     }
 
     return res.status(201).json({
@@ -101,7 +102,7 @@ const createExam = async (req, res) => {
       data: exam,
     });
   } catch (error) {
-    console.error('Create exam error:', error);
+    log.error('Create exam error:', error);
     
     return res.status(500).json({
       success: false,
@@ -142,7 +143,7 @@ const updateExam = async (req, res) => {
       data: exam,
     });
   } catch (error) {
-    console.error('Update exam error:', error);
+    log.error('Update exam error:', error);
     
     return res.status(500).json({
       success: false,
@@ -180,7 +181,7 @@ const deleteExam = async (req, res) => {
       message: 'Exam deleted successfully.',
     });
   } catch (error) {
-    console.error('Delete exam error:', error);
+    log.error('Delete exam error:', error);
     
     return res.status(500).json({
       success: false,
@@ -227,7 +228,7 @@ const togglePublishExam = async (req, res) => {
       data: exam,
     });
   } catch (error) {
-    console.error('Toggle publish exam error:', error);
+    log.error('Toggle publish exam error:', error);
     
     return res.status(500).json({
       success: false,
@@ -282,7 +283,7 @@ const addQuestion = async (req, res) => {
       data: question,
     });
   } catch (error) {
-    console.error('Add question error:', error);
+    log.error('Add question error:', error);
     
     return res.status(500).json({
       success: false,
@@ -332,7 +333,7 @@ const addBulkQuestions = async (req, res) => {
       data: createdQuestions,
     });
   } catch (error) {
-    console.error('Add bulk questions error:', error);
+    log.error('Add bulk questions error:', error);
     
     return res.status(500).json({
       success: false,
@@ -373,7 +374,7 @@ const updateQuestion = async (req, res) => {
       data: question,
     });
   } catch (error) {
-    console.error('Update question error:', error);
+    log.error('Update question error:', error);
     
     return res.status(500).json({
       success: false,
@@ -405,7 +406,7 @@ const deleteQuestion = async (req, res) => {
       message: 'Question deleted successfully.',
     });
   } catch (error) {
-    console.error('Delete question error:', error);
+    log.error('Delete question error:', error);
     
     return res.status(500).json({
       success: false,
@@ -481,7 +482,7 @@ const getExamAnalytics = async (req, res) => {
       data: analytics,
     });
   } catch (error) {
-    console.error('Get exam analytics error:', error);
+    log.error('Get exam analytics error:', error);
     
     return res.status(500).json({
       success: false,
@@ -507,7 +508,7 @@ const getAllUsers = async (req, res) => {
       data: users,
     });
   } catch (error) {
-    console.error('Get all users error:', error);
+    log.error('Get all users error:', error);
     
     return res.status(500).json({
       success: false,
@@ -565,7 +566,7 @@ const getUserPerformance = async (req, res) => {
       data: performance,
     });
   } catch (error) {
-    console.error('Get user performance error:', error);
+    log.error('Get user performance error:', error);
     
     return res.status(500).json({
       success: false,
@@ -638,7 +639,7 @@ const getAdminStats = async (req, res) => {
       },
     });
   } catch (error) {
-    console.error('Get admin stats error:', error);
+    log.error('Get admin stats error:', error);
     
     return res.status(500).json({
       success: false,

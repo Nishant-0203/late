@@ -1,3 +1,4 @@
+const { log } = require('../utils/logger');
 const Question = require('../models/Question');
 
 /**
@@ -37,7 +38,7 @@ const generateExam = async (req, res) => {
 
     // Calculate marks per question to match total marks
     const marksPerQuestion = totalMarks ? Math.ceil(totalMarks / numberOfQuestions) : getDifficultyMarks(difficulty);
-    console.log('📊 Marks calculation:', {
+    log.info('📊 Marks calculation:', {
       totalMarks,
       numberOfQuestions,
       marksPerQuestion,
@@ -55,17 +56,17 @@ const generateExam = async (req, res) => {
     if (hasGemini) {
       // Try Google Gemini (FREE!)
       try {
-        console.log('🤖 Using Google Gemini API (FREE)');
+        log.info('🤖 Using Google Gemini API (FREE)');
         questions = await generateQuestionsWithGemini(category, difficulty, numberOfQuestions, topic, marksPerQuestion, description);
         method = 'gemini-ai';
       } catch (aiError) {
-        console.error('Gemini generation failed, trying fallback:', aiError);
+        log.error('Gemini generation failed, trying fallback:', aiError);
         if (hasOpenAI) {
           try {
             questions = await generateQuestionsWithOpenAI(category, difficulty, numberOfQuestions, topic, marksPerQuestion, description);
             method = 'openai';
           } catch (openaiError) {
-            console.error('OpenAI also failed, using mock:', openaiError);
+            log.error('OpenAI also failed, using mock:', openaiError);
             questions = generateMockQuestions(category, difficulty, numberOfQuestions, topic, marksPerQuestion, description);
           }
         } else {
@@ -75,16 +76,16 @@ const generateExam = async (req, res) => {
     } else if (hasOpenAI) {
       // Use OpenAI to generate questions
       try {
-        console.log('🤖 Using OpenAI API');
+        log.info('🤖 Using OpenAI API');
         questions = await generateQuestionsWithOpenAI(category, difficulty, numberOfQuestions, topic, marksPerQuestion, description);
         method = 'openai';
       } catch (aiError) {
-        console.error('OpenAI generation failed, falling back to mock:', aiError);
+        log.error('OpenAI generation failed, falling back to mock:', aiError);
         questions = generateMockQuestions(category, difficulty, numberOfQuestions, topic, marksPerQuestion, description);
       }
     } else {
       // Use mock questions when no API key is available
-      console.log('📝 No AI API key found, using enhanced mock questions');
+      log.info('📝 No AI API key found, using enhanced mock questions');
       questions = generateMockQuestions(category, difficulty, numberOfQuestions, topic, marksPerQuestion, description);
     }
 
@@ -99,7 +100,7 @@ const generateExam = async (req, res) => {
       },
     });
   } catch (error) {
-    console.error('Generate exam error:', error);
+    log.error('Generate exam error:', error);
     
     return res.status(500).json({
       success: false,
@@ -471,7 +472,7 @@ const analyzeQuestion = async (req, res) => {
       },
     });
   } catch (error) {
-    console.error('Analyze question error:', error);
+    log.error('Analyze question error:', error);
     
     return res.status(500).json({
       success: false,
@@ -529,24 +530,24 @@ const generatePracticeExam = async (req, res) => {
 
     if (hasGemini) {
       try {
-        console.log('🤖 Generating practice exam with Google Gemini');
+        log.info('🤖 Generating practice exam with Google Gemini');
         questions = await generateQuestionsWithGemini('other', difficulty, numberOfQuestions, topic, marksPerQuestion);
         method = 'gemini-ai';
       } catch (aiError) {
-        console.error('Gemini generation failed:', aiError);
+        log.error('Gemini generation failed:', aiError);
         questions = generateMockQuestions('other', difficulty, numberOfQuestions, topic, marksPerQuestion);
       }
     } else if (hasOpenAI) {
       try {
-        console.log('🤖 Generating practice exam with OpenAI');
+        log.info('🤖 Generating practice exam with OpenAI');
         questions = await generateQuestionsWithOpenAI('other', difficulty, numberOfQuestions, topic, marksPerQuestion);
         method = 'openai';
       } catch (aiError) {
-        console.error('OpenAI generation failed:', aiError);
+        log.error('OpenAI generation failed:', aiError);
         questions = generateMockQuestions('other', difficulty, numberOfQuestions, topic, marksPerQuestion);
       }
     } else {
-      console.log('📝 Generating practice exam with mock templates');
+      log.info('📝 Generating practice exam with mock templates');
       questions = generateMockQuestions('other', difficulty, numberOfQuestions, topic, marksPerQuestion);
     }
     const passingMarks = Math.ceil(totalMarks * 0.6); // 60% passing
@@ -634,7 +635,7 @@ const generatePracticeExam = async (req, res) => {
       },
     });
   } catch (error) {
-    console.error('Generate practice exam error:', error);
+    log.error('Generate practice exam error:', error);
     
     return res.status(500).json({
       success: false,

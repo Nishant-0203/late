@@ -1,3 +1,4 @@
+const { log } = require('../utils/logger');
 /**
  * Middleware to require admin role
  * Must be used after requireAuth middleware
@@ -25,7 +26,7 @@ const requireAdmin = (req, res, next) => {
     // User is admin, proceed
     next();
   } catch (error) {
-    console.error('Admin authorization error:', error);
+    log.error('Admin authorization error:', error);
     
     return res.status(500).json({
       success: false,

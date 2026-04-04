@@ -1,3 +1,4 @@
+const { log } = require('../utils/logger');
 const { ClerkExpressRequireAuth } = require('@clerk/clerk-sdk-node');
 
 // Clerk configuration
@@ -19,7 +20,7 @@ const validateClerkConfig = () => {
 // Export Clerk middleware
 const requireAuth = ClerkExpressRequireAuth({
   onError: (error) => {
-    console.error('Clerk authentication error:', error);
+    log.error('Clerk authentication error:', error);
   }
 });
 

@@ -1,5 +1,6 @@
 const { clerkClient } = require('@clerk/clerk-sdk-node');
 const User = require('../models/User');
+const { log } = require('../utils/logger');
 
 /**
  * Middleware to require authentication via Clerk
@@ -27,20 +28,22 @@ const requireAuth = async (req, res, next) => {
       });
     }
 
-    // Get the user from Clerk
-    const clerkUser = await clerkClient.users.getUser(sessionClaims.sub);
-    
-    if (!clerkUser) {
-      return res.status(401).json({
-        success: false,
-        message: 'User not found.',
-      });
-    }
+    const clerkUserId = sessionClaims.sub;
 
-    // Find or create user in our database
-    let user = await User.findOne({ clerkUserId: clerkUser.id });
+    // Find user in our database first to avoid Clerk API call on every request
+    let user = await User.findOne({ clerkUserId });
     
     if (!user) {
+      // Fetch full details only on first login
+      const clerkUser = await clerkClient.users.getUser(clerkUserId);
+      
+      if (!clerkUser) {
+        return res.status(401).json({
+          success: false,
+          message: 'User not found.',
+        });
+      }
+
       // Create new user in our database
       user = await User.create({
         clerkUserId: clerkUser.id,
@@ -49,20 +52,14 @@ const requireAuth = async (req, res, next) => {
         role: clerkUser.publicMetadata?.role || 'user',
       });
     } else {
-      // Update role if it changed in Clerk
-      if (clerkUser.publicMetadata?.role && user.role !== clerkUser.publicMetadata.role) {
-        user.role = clerkUser.publicMetadata.role;
-        await user.save();
-      }
-      
-      // Update last active
+      // Avoid continuous sync, just update local timestamp
       await user.updateLastActive();
     }
 
     // Attach user info to request
     req.auth = {
       userId: user._id,
-      clerkUserId: clerkUser.id,
+      clerkUserId: user.clerkUserId,
       email: user.email,
       name: user.name,
       role: user.role,
@@ -71,7 +68,7 @@ const requireAuth = async (req, res, next) => {
 
     next();
   } catch (error) {
-    console.error('Authentication error:', error);
+    log.error('Authentication error:', { error });
     
     if (error.message?.includes('token')) {
       return res.status(401).json({

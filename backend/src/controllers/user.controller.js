@@ -1,3 +1,4 @@
+const { log } = require('../utils/logger');
 const User = require('../models/User');
 const { clerkClient } = require('@clerk/clerk-sdk-node');
 
@@ -15,7 +16,7 @@ const setUserRole = async (req, res) => {
     
     // Get the actual Clerk user ID (format: user_xxxxx)
     const clerkUserId = req.auth.clerkUserId;
-    console.log('📝 Using Clerk User ID:', clerkUserId);
+    log.info('📝 Using Clerk User ID:', clerkUserId);
 
     // Validate role
     if (!['user', 'admin'].includes(role)) {
@@ -45,7 +46,7 @@ const setUserRole = async (req, res) => {
         },
       });
     } catch (clerkError) {
-      console.error('Clerk metadata update error:', clerkError);
+      log.error('Clerk metadata update error:', clerkError);
       // Continue even if Clerk update fails
     }
 
@@ -75,7 +76,7 @@ const setUserRole = async (req, res) => {
       },
     });
   } catch (error) {
-    console.error('Set user role error:', error);
+    log.error('Set user role error:', error);
     
     return res.status(500).json({
       success: false,
@@ -116,7 +117,7 @@ const getUserProfile = async (req, res) => {
       },
     });
   } catch (error) {
-    console.error('Get user profile error:', error);
+    log.error('Get user profile error:', error);
     
     return res.status(500).json({
       success: false,

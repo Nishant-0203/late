@@ -1,3 +1,4 @@
+const { log } = require('../utils/logger');
 const ExamAttempt = require('../models/ExamAttempt');
 const Exam = require('../models/Exam');
 const Question = require('../models/Question');
@@ -127,7 +128,7 @@ const startExam = async (req, res) => {
       },
     });
   } catch (error) {
-    console.error('Start exam error:', error);
+    log.error('Start exam error:', error);
     
     return res.status(500).json({
       success: false,
@@ -177,7 +178,7 @@ const saveAnswer = async (req, res) => {
       message: 'Answer saved successfully.',
     });
   } catch (error) {
-    console.error('Save answer error:', error);
+    log.error('Save answer error:', error);
     
     return res.status(500).json({
       success: false,
@@ -295,7 +296,7 @@ const submitExam = async (req, res) => {
       },
     });
   } catch (error) {
-    console.error('Submit exam error:', error);
+    log.error('Submit exam error:', error);
     
     return res.status(500).json({
       success: false,
@@ -393,7 +394,7 @@ const getAttemptResult = async (req, res) => {
       data: result,
     });
   } catch (error) {
-    console.error('Get attempt result error:', error);
+    log.error('Get attempt result error:', error);
     
     return res.status(500).json({
       success: false,
@@ -457,7 +458,7 @@ const getAttemptHistory = async (req, res) => {
       },
     });
   } catch (error) {
-    console.error('Get attempt history error:', error);
+    log.error('Get attempt history error:', error);
     
     return res.status(500).json({
       success: false,
@@ -532,7 +533,7 @@ const resumeAttempt = async (req, res) => {
       },
     });
   } catch (error) {
-    console.error('Resume attempt error:', error);
+    log.error('Resume attempt error:', error);
     
     return res.status(500).json({
       success: false,

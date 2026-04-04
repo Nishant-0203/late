@@ -1,3 +1,4 @@
+const { log } = require('../utils/logger');
 const Exam = require('../models/Exam');
 const Question = require('../models/Question');
 const ExamAttempt = require('../models/ExamAttempt');
@@ -128,7 +129,7 @@ const getAllExams = async (req, res) => {
       data: examsWithAttempts,
     });
   } catch (error) {
-    console.error('Get all exams error:', error);
+    log.error('Get all exams error:', error);
     
     return res.status(500).json({
       success: false,
@@ -190,7 +191,7 @@ const getExamById = async (req, res) => {
       data: examData,
     });
   } catch (error) {
-    console.error('Get exam by ID error:', error);
+    log.error('Get exam by ID error:', error);
     
     return res.status(500).json({
       success: false,
@@ -213,7 +214,7 @@ const getCategories = async (req, res) => {
       data: categories,
     });
   } catch (error) {
-    console.error('Get categories error:', error);
+    log.error('Get categories error:', error);
     
     return res.status(500).json({
       success: false,
