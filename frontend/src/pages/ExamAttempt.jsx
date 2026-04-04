@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Flag, Grid3x3 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Flag, Grid3x3, ZoomIn, ZoomOut, AlertTriangle } from 'lucide-react';
 import { useExamStore } from '@store/examStore';
 import { useUIStore } from '@store/uiStore';
 import { useFullscreen } from '@hooks/useFullscreen';
@@ -43,6 +43,7 @@ export default function ExamAttempt() {
   const [showSubmit, setShowSubmit] = useState(false);
   const [currentViolation, setCurrentViolation] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [zoomLevel, setZoomLevel] = useState(1);
 
   // Guards against double-invocation (Strict Mode / rapid navigation)
   const loadingRef = useRef(false);
@@ -78,15 +79,33 @@ export default function ExamAttempt() {
 
   useTabSwitch(handleViolation, !!currentAttempt);
 
+  // Disable default browser zoom
+  useEffect(() => {
+    const handleWheel = (e) => {
+      if (e.ctrlKey) {
+        e.preventDefault();
+      }
+    };
+    window.addEventListener('wheel', handleWheel, { passive: false });
+    return () => window.removeEventListener('wheel', handleWheel);
+  }, []);
+
+  const hasReportedFullscreenExit = useRef(false);
+
   // Check fullscreen exit
   useEffect(() => {
     // Only check fullscreen violations after exam is loaded
-    if (currentAttempt && !loading && !isFullscreen) {
-      handleViolation({
-        count: violations.length + 1,
-        type: 'FULLSCREEN_EXIT',
-        timestamp: new Date().toISOString(),
-      });
+    if (currentAttempt && !loading) {
+      if (!isFullscreen && !hasReportedFullscreenExit.current) {
+        hasReportedFullscreenExit.current = true;
+        handleViolation({
+          count: violations.length + 1,
+          type: 'FULLSCREEN_EXIT',
+          timestamp: new Date().toISOString(),
+        });
+      } else if (isFullscreen) {
+        hasReportedFullscreenExit.current = false;
+      }
     }
   }, [isFullscreen, currentAttempt, violations.length, handleViolation, loading]);
 
@@ -281,6 +300,27 @@ export default function ExamAttempt() {
           </div>
           
           <div className="flex items-center space-x-4">
+            {/* Zoom Controls */}
+            <div className="flex items-center space-x-2 bg-dark-800 rounded-lg px-2 py-1.5">
+              <button onClick={() => setZoomLevel(z => Math.max(z - 0.1, 0.5))} className="p-1.5 hover:text-white text-dark-400 hover:bg-dark-700 rounded transition-colors" title="Zoom Out">
+                <ZoomOut className="w-4 h-4" />
+              </button>
+              <span className="text-xs font-mono text-dark-300 w-9 text-center" title="Zoom Level">
+                {Math.round(zoomLevel * 100)}%
+              </span>
+              <button onClick={() => setZoomLevel(z => Math.min(z + 0.1, 2))} className="p-1.5 hover:text-white text-dark-400 hover:bg-dark-700 rounded transition-colors" title="Zoom In">
+                <ZoomIn className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Warnings Counter */}
+            <div className={`flex items-center space-x-2 px-3 py-2 rounded-lg border ${violations.length > 0 ? 'bg-red-500/10 border-red-500/30 text-red-500' : 'bg-dark-800 border-dark-700 text-dark-400'}`} title={`Warnings: ${violations.length} out of 3`}>
+              <AlertTriangle className="w-4 h-4" />
+              <span className="text-sm font-medium font-mono">
+                {violations.length}/3
+              </span>
+            </div>
+
             <Timer timeLeft={timeRemaining} onTimeUp={handleTimeUp} />
             <button
               onClick={handleSubmitClick}
@@ -322,7 +362,7 @@ export default function ExamAttempt() {
       {/* Main Content */}
       <div className="flex h-[calc(100vh-120px)]">
         {/* Question Area */}
-        <div className="flex-1 overflow-y-auto p-6">
+        <div className="flex-1 overflow-y-auto p-6"  style={{ zoom: zoomLevel }}>
           <div className="max-w-4xl mx-auto">
             <Question
               key={currentQuestion._id}

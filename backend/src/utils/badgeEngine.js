@@ -1,6 +1,7 @@
 const { log } = require('../utils/logger');
 const Badge = require('../models/Badge');
 const User = require('../models/User');
+const ExamAttempt = require('../models/ExamAttempt');
 
 /**
  * Badge Engine - Automatically awards badges based on user achievements
@@ -63,7 +64,6 @@ const checkBadgeCondition = async (user, badge) => {
     
     case 'perfect-score':
       // Check if user has at least `threshold` number of 100% scores
-      const ExamAttempt = require('../models/ExamAttempt');
       const perfectScores = await ExamAttempt.countDocuments({
         userId: user._id,
         percentage: 100,
@@ -95,8 +95,6 @@ const checkBadgeCondition = async (user, badge) => {
  */
 const calculateStreak = async (userId) => {
   try {
-    const ExamAttempt = require('../models/ExamAttempt');
-    
     const attempts = await ExamAttempt.find({
       userId,
       status: { $in: ['completed', 'auto-submitted'] },

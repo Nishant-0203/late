@@ -2,28 +2,35 @@ import { useEffect, useCallback, useRef } from 'react';
 
 export const useTabSwitch = (onTabSwitch, enabled = true) => {
   const violationCountRef = useRef(0);
+  const lastViolationTimeRef = useRef(0);
+
+  const handleViolation = useCallback((type) => {
+    const now = Date.now();
+    // Prevent double counting if both events fire within 1 second
+    if (now - lastViolationTimeRef.current < 1000) {
+      return;
+    }
+    lastViolationTimeRef.current = now;
+    violationCountRef.current += 1;
+    
+    onTabSwitch?.({
+      count: violationCountRef.current,
+      type,
+      timestamp: new Date().toISOString(),
+    });
+  }, [onTabSwitch]);
 
   const handleVisibilityChange = useCallback(() => {
     if (document.hidden && enabled) {
-      violationCountRef.current += 1;
-      onTabSwitch?.({
-        count: violationCountRef.current,
-        type: 'TAB_SWITCH',
-        timestamp: new Date().toISOString(),
-      });
+      handleViolation('TAB_SWITCH');
     }
-  }, [enabled, onTabSwitch]);
+  }, [enabled, handleViolation]);
 
   const handleBlur = useCallback(() => {
     if (enabled) {
-      violationCountRef.current += 1;
-      onTabSwitch?.({
-        count: violationCountRef.current,
-        type: 'WINDOW_BLUR',
-        timestamp: new Date().toISOString(),
-      });
+      handleViolation('WINDOW_BLUR');
     }
-  }, [enabled, onTabSwitch]);
+  }, [enabled, handleViolation]);
 
   useEffect(() => {
     if (!enabled) return;
