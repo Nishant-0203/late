@@ -67,12 +67,6 @@ export const adminService = {
     return response.data;
   },
 
-  // Get admin dashboard stats
-  getStats: async () => {
-    const response = await api.get('/api/admin/stats');
-    return response.data;
-  },
-
   // Generate AI-powered exam
   generateAIExam: async (examData) => {
     const response = await api.post('/api/ai/generate-exam', examData);

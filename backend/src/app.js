@@ -30,8 +30,8 @@ const createApp = () => {
 
   // ===== CORS CONFIGURATION =====
   
-  const allowedOrigins = process.env.ALLOWED_ORIGINS 
-    ? process.env.ALLOWED_ORIGINS.split(',') 
+  const allowedOrigins = process.env.ALLOWED_ORIGINS
+    ? process.env.ALLOWED_ORIGINS.split(',').map((origin) => origin.trim()).filter(Boolean)
     : ['http://localhost:3000', 'http://localhost:5173'];
 
   app.use(cors({
@@ -67,10 +67,10 @@ const createApp = () => {
   // ===== RATE LIMITING =====
   
   const limiter = rateLimit({
-    windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS) || RATE_LIMIT.WINDOW_MS,
+    windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS, 10) || RATE_LIMIT.WINDOW_MS,
     max: process.env.NODE_ENV === 'development' 
       ? RATE_LIMIT.MAX_REQUESTS_DEV
-      : parseInt(process.env.RATE_LIMIT_MAX_REQUESTS) || RATE_LIMIT.MAX_REQUESTS,
+      : parseInt(process.env.RATE_LIMIT_MAX_REQUESTS, 10) || RATE_LIMIT.MAX_REQUESTS,
     message: {
       success: false,
       message: 'Too many requests from this IP, please try again later.',
@@ -116,10 +116,10 @@ const createApp = () => {
   
   app.use('/api/admin', adminRoutes);
   app.use('/api/exams', examRoutes);
-  app.use('/api/attempts', attemptRoutes);
+  app.use('/api/attempts', strictLimiter, attemptRoutes);
   app.use('/api/dashboard', dashboardRoutes);
-  app.use('/api/ai', aiRoutes);
-  app.use('/api/users', userRoutes);
+  app.use('/api/ai', strictLimiter, aiRoutes);
+  app.use('/api/users', strictLimiter, userRoutes);
 
   // ===== ERROR HANDLING =====
   

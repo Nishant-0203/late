@@ -37,6 +37,7 @@ const getDashboard = async (req, res) => {
     );
     
     const inProgressAttempts = allAttempts.filter(a => a.status === 'in-progress');
+    const inProgressAttempt = inProgressAttempts[0] || null;
 
     // Get upcoming exams
     const now = new Date();

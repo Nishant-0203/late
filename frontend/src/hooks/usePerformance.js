@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 /**
  * Custom hook for debouncing values
@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef } from 'react';
  * @returns {any} Debounced value
  */
 export const useDebounce = (value, delay = 300) => {
-  const [debouncedValue, setDebouncedValue] = React.useState(value);
+  const [debouncedValue, setDebouncedValue] = useState(value);
 
   useEffect(() => {
     const handler = setTimeout(() => {

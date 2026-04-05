@@ -1,13 +1,9 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useUser } from '@clerk/clerk-react';
 import { GraduationCap, Shield } from 'lucide-react';
 import { useUIStore } from '@store/uiStore';
 import api from '@services/api';
 
 export default function RoleSelection() {
-  const { user } = useUser();
-  const navigate = useNavigate();
   const { showNotification } = useUIStore();
   const [selectedRole, setSelectedRole] = useState('user');
   const [adminCode, setAdminCode] = useState('');
